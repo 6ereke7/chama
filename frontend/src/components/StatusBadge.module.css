@@ -1,0 +1,15 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.pending { color: var(--color-text-muted); background: var(--color-bg); }
+.success { color: var(--color-success); background: var(--color-surface); }
+.error { color: var(--color-error); background: var(--color-surface); }

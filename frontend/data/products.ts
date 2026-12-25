@@ -1,0 +1,95 @@
+import type { Product, ProductImage } from '../src/types/domain'
+
+export const products: Product[] = [
+  {
+    id: 'product-abay',
+    name: 'Abay Runner',
+    slug: 'abay-runner',
+    description: 'A light everyday runner with a cushioned sole and breathable upper.',
+    priceSantim: 285_000,
+    active: true,
+  },
+  {
+    id: 'product-enkoy',
+    name: 'Enkoy Court',
+    slug: 'enkoy-court',
+    description: 'A clean court shoe made for everyday wear and easy styling.',
+    priceSantim: 320_000,
+    active: true,
+  },
+  {
+    id: 'product-shewa',
+    name: 'Shewa Walk',
+    slug: 'shewa-walk',
+    description: 'A versatile walking shoe with a supportive fit and sturdy outsole.',
+    priceSantim: 260_000,
+    active: true,
+  },
+  {
+    id: 'product-tana',
+    name: 'Tana Classic',
+    slug: 'tana-classic',
+    description: 'A timeless low-top silhouette with a comfortable padded collar.',
+    priceSantim: 350_000,
+    active: false,
+  },
+]
+
+export const productImages: ProductImage[] = [
+  {
+    id: 'image-abay-black-front',
+    productId: 'product-abay',
+    url: '/images/products/abay-runner-black-front.svg',
+    alt: 'Abay Runner in black, viewed from the side',
+    colour: 'Black',
+    position: 0,
+  },
+  {
+    id: 'image-abay-black-top',
+    productId: 'product-abay',
+    url: '/images/products/abay-runner-black-top.svg',
+    alt: 'Abay Runner in black, viewed from above',
+    colour: 'Black',
+    position: 1,
+  },
+  {
+    id: 'image-abay-sand-front',
+    productId: 'product-abay',
+    url: '/images/products/abay-runner-sand-front.svg',
+    alt: 'Abay Runner in sand, viewed from the side',
+    colour: 'Sand',
+    position: 0,
+  },
+  {
+    id: 'image-enkoy-white-front',
+    productId: 'product-enkoy',
+    url: '/images/products/enkoy-court-white-front.svg',
+    alt: 'Enkoy Court in white, viewed from the side',
+    colour: 'White',
+    position: 0,
+  },
+  {
+    id: 'image-enkoy-olive-front',
+    productId: 'product-enkoy',
+    url: '/images/products/enkoy-court-olive-front.svg',
+    alt: 'Enkoy Court in olive, viewed from the side',
+    colour: 'Olive',
+    position: 0,
+  },
+  {
+    id: 'image-shewa-brown-front',
+    productId: 'product-shewa',
+    url: '/images/products/shewa-walk-brown-front.svg',
+    alt: 'Shewa Walk in brown, viewed from the side',
+    colour: 'Brown',
+    position: 0,
+  },
+  {
+    id: 'image-tana-navy-front',
+    productId: 'product-tana',
+    url: '/images/products/tana-classic-navy-front.svg',
+    alt: 'Tana Classic in navy, viewed from the side',
+    colour: 'Navy',
+    position: 0,
+  },
+]

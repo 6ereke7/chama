@@ -1,0 +1,5 @@
+.page { max-width: 720px; padding: var(--space-8) 0; }
+.eyebrow { margin: 0 0 var(--space-2); color: var(--color-accent); font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.page h1 { margin: 0; font-size: clamp(2rem, 5vw, 3rem); }
+.description { margin: var(--space-4) 0 0; color: var(--color-text-muted); }
+.actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
