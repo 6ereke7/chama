@@ -34,12 +34,19 @@ Database schema/migrations:
 ```bash
 bun run db:generate   # generate SQL migration from src/db/*.ts
 bun run db:migrate    # apply committed migrations
+bun run db:seed:products # seed the starter product catalogue and images
 bun run db:push       # push schema to DATABASE_URL
 ```
 
 The migration in `drizzle/` is the source-controlled schema history. Review
 generated migrations before applying them to a database; use `db:push` only
 for disposable local development databases.
+
+Run `db:seed:products` after applying migrations to insert or update the eight
+starter products and their sixteen local product images in one transaction.
+The seed is safe to rerun and stores image URLs under
+`/api/uploads/products/`. It does not create size/stock variants because the
+starter product data does not specify sizes or inventory.
 
 API foundation checks:
 

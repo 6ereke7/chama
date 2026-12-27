@@ -9,3 +9,7 @@ export async function isDatabaseReady(): Promise<boolean> {
     return false
   }
 }
+
+export async function closeDatabaseConnection(): Promise<void> {
+  await sql.end({ timeout: 5 })
+}

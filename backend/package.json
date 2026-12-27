@@ -9,6 +9,7 @@
     "typecheck": "bun check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "bun run src/db/migrate.ts",
+    "db:seed:products": "bun run src/db/seed-product.ts",
     "auth:promote-admin": "bun run src/auth/promote-admin.ts",
     "db:push": "drizzle-kit push"
   },
