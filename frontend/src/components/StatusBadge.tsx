@@ -1,6 +1,5 @@
 import styles from './StatusBadge.module.css'
 import type { OrderStatus } from '../types/domain'
-export type { OrderStatus } from '../types/domain'
 
 interface StatusBadgeProps {
   status: OrderStatus

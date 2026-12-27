@@ -4,9 +4,9 @@ import { orderItems as initialOrderItems, orders as initialOrders } from '../../
 import { payments as initialPayments } from '../../data/payments'
 import { getAvailableStock } from '../../data/variants'
 import type { Address, CartItem, Order, OrderItem, Payment, User } from '../types/domain'
-import { useCart } from './useCart'
+import { useCart } from '../hooks/useCart'
 import { OrderContext } from './OrderStore'
-import { useCatalog } from './useCatalog'
+import { useCatalog } from '../hooks/useCatalog'
 
 const STORAGE_KEY = 'chama-orders-v1'
 

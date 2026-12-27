@@ -4,7 +4,7 @@ import { mergeGuestCartItems } from '../../data/cartOperations'
 import { getAvailableStock } from '../../data/variants'
 import type { CartItem, Product, User, Variant } from '../types/domain'
 import { CartContext } from './CartStore'
-import { useCatalog } from './useCatalog'
+import { useCatalog } from '../hooks/useCatalog'
 
 const STORAGE_KEY = 'chama-cart-v1'
 

@@ -1,5 +1,5 @@
 import { useContext } from 'react'
-import { CatalogContext } from './CatalogStore'
+import { CatalogContext } from '../contexts/CatalogStore'
 
 export function useCatalog() {
   const context = useContext(CatalogContext)

@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router'
-import { Button } from '../components/Button'
-import { TextField } from '../components/TextField'
-import { useAuth } from '../contexts/useAuth'
+import { Button } from '../../components/Button'
+import { PageState } from '../../components/PageState'
+import { TextField } from '../../components/TextField'
+import { useAuth } from '../../hooks/useAuth'
 import styles from './AuthPage.module.css'
 
 export function SignUpPage() {
-  const { user, signUp } = useAuth()
+  const { user, isLoading, initializationError, signUp } = useAuth()
   const navigate = useNavigate()
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
@@ -15,18 +16,22 @@ export function SignUpPage() {
   const [busy, setBusy] = useState(false)
 
   if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/account'} replace />
+  if (isLoading) return <PageState kind="loading" title="Checking your session" message="Connecting securely to your account." />
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
     setError('')
-    const message = signUp(name, email, password)
-    setBusy(false)
-    if (message) {
-      setError(message)
-      return
+    try {
+      const result = await signUp(name, email, password)
+      if ('error' in result) {
+        setError(result.error)
+        return
+      }
+      navigate('/account', { replace: true })
+    } finally {
+      setBusy(false)
     }
-    navigate('/account', { replace: true })
   }
 
   return (
@@ -64,11 +69,12 @@ export function SignUpPage() {
             value={password}
           />
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
+          {!error && initializationError ? <p className={styles.error} role="alert">{initializationError}</p> : null}
           <Button type="submit" isLoading={busy} loadingLabel="Creating account">
             Create account
           </Button>
         </form>
-        <p className={styles.hint}>This is a frontend-only demo. Your profile stays in this browser; password authentication is not enabled.</p>
+        <p className={styles.hint}>Your account is stored by the Chama backend. Passwords are handled by its authentication service.</p>
         <p className={styles.switch}>Already have an account? <Link to="/sign-in">Sign in</Link></p>
       </section>
     </div>

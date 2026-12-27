@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router'
-import { Button } from '../components/Button'
-import { TextField } from '../components/TextField'
-import { demoSignInHint } from '../../data/demoAuth'
-import { useAuth } from '../contexts/useAuth'
+import { Button } from '../../components/Button'
+import { PageState } from '../../components/PageState'
+import { TextField } from '../../components/TextField'
+import { useAuth } from '../../hooks/useAuth'
 import styles from './AuthPage.module.css'
 
 interface RedirectState {
@@ -11,7 +11,7 @@ interface RedirectState {
 }
 
 export function SignInPage() {
-  const { user, users, signIn } = useAuth()
+  const { user, isLoading, initializationError, signIn } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
   const [email, setEmail] = useState('')
@@ -20,21 +20,24 @@ export function SignInPage() {
   const [busy, setBusy] = useState(false)
 
   if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/account'} replace />
+  if (isLoading) return <PageState kind="loading" title="Checking your session" message="Connecting securely to your account." />
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
     setError('')
-    const message = signIn(email, password)
-    setBusy(false)
-    if (message) {
-      setError(message)
-      return
+    try {
+      const result = await signIn(email, password)
+      if ('error' in result) {
+        setError(result.error)
+        return
+      }
+      const from = (location.state as RedirectState | null)?.from?.pathname
+      const defaultPath = result.user.role === 'admin' ? '/admin' : '/account'
+      navigate(from && from !== '/sign-in' ? from : defaultPath, { replace: true })
+    } finally {
+      setBusy(false)
     }
-    const from = (location.state as RedirectState | null)?.from?.pathname
-    const signedInUser = users.find((candidate) => candidate.email.toLowerCase() === email.trim().toLowerCase())
-    const defaultPath = signedInUser?.role === 'admin' ? '/admin' : '/account'
-    navigate(from && from !== '/sign-in' ? from : defaultPath, { replace: true })
   }
 
   return (
@@ -63,11 +66,12 @@ export function SignInPage() {
             value={password}
           />
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
+          {!error && initializationError ? <p className={styles.error} role="alert">{initializationError}</p> : null}
           <Button type="submit" isLoading={busy} loadingLabel="Signing in">
             Sign in
           </Button>
         </form>
-        <p className={styles.hint}>{demoSignInHint}</p>
+        <p className={styles.hint}>Sign in with the account registered on the Chama backend.</p>
         <p className={styles.switch}>New to Chama? <Link to="/sign-up">Create an account</Link></p>
       </section>
     </div>

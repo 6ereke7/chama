@@ -18,7 +18,9 @@
   cursor: pointer;
 }
 .signOut:hover { background: var(--color-bg); }
+.signOut:disabled { cursor: wait; opacity: 0.6; }
 .signOut svg { width: 20px; height: 20px; }
+.error { max-width: 1200px; margin: 0 auto; padding: 0 var(--space-4) var(--space-3); display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); color: var(--color-error); font-size: var(--text-sm); }
 
 @media (max-width: 480px) {
   .inner { min-height: 64px; }

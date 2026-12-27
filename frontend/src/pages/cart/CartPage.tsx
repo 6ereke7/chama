@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { LuTrash2 } from 'react-icons/lu'
-import { Button } from '../components/Button'
-import { PageState } from '../components/PageState'
-import { useAuth } from '../contexts/useAuth'
-import { useCart } from '../contexts/useCart'
-import { useCatalog } from '../contexts/useCatalog'
-import { DELIVERY_FEE_SANTIM } from '../../data/constants'
-import { getAvailableStock } from '../../data/variants'
-import { formatPrice } from '../lib/currency'
+import { CartItemRow } from '../../components/cart/CartItemRow'
+import { PageState } from '../../components/PageState'
+import { useAuth } from '../../hooks/useAuth'
+import { useCart } from '../../hooks/useCart'
+import { useCatalog } from '../../hooks/useCatalog'
+import { DELIVERY_FEE_SANTIM } from '../../../data/constants'
+import { getAvailableStock } from '../../../data/variants'
+import { formatPrice } from '../../lib/currency'
 import styles from './CartPage.module.css'
 
 export function CartPage() {
@@ -61,46 +60,20 @@ export function CartPage() {
         <section className={styles.items} aria-label="Items in your bag">
           {cartLines.map(({ item, variant, product, image }) => {
             const available = variant.active && product.active ? getAvailableStock(variant) : 0
-            const unavailable = !variant.active || !product.active || available < item.quantity
             return (
-              <article className={styles.line} key={item.id}>
-                <Link className={styles.imageLink} to={`/products/${product.slug}`}>
-                  {image ? <img src={image.url} alt={image.alt} width="160" height="160" /> : null}
-                </Link>
-                <div className={styles.itemDetails}>
-                  <h2><Link to={`/products/${product.slug}`}>{product.name}</Link></h2>
-                  <p>{variant.colour} · EU {variant.size}</p>
-                  {unavailable                   ? <p className={styles.unavailable}>Adjust the quantity or remove this unavailable item before checkout.</p> : null}
-                  <p className={styles.itemPrice}>{formatPrice(product.priceSantim)}</p>
-                  <div className={styles.controls}>
-                    <label>
-                      <span className={styles.srOnly}>Quantity for {product.name}, EU {variant.size}</span>
-                      <select
-                        disabled={!variant.active || !product.active || available < 1}
-                        value={item.quantity}
-                        onChange={(event) => handleQuantity(item.id, Number(event.target.value))}
-                      >
-                        {Array.from({ length: available }, (_, index) => index + 1).map((quantity) => (
-                          <option key={quantity} value={quantity}>{quantity}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <Button
-                      aria-label={`Remove ${product.name}, EU ${variant.size}`}
-                      icon={<LuTrash2 aria-hidden="true" />}
-                      onClick={() => {
-                        removeItem(item.id, user)
-                        setError('')
-                      }}
-                      type="button"
-                      variant="text"
-                    >
-                      Remove
-                    </Button>
-                  </div>
-                </div>
-                <p className={styles.lineTotal}>{formatPrice(product.priceSantim * item.quantity)}</p>
-              </article>
+              <CartItemRow
+                available={available}
+                image={image}
+                item={item}
+                key={item.id}
+                onQuantityChange={handleQuantity}
+                onRemove={(itemId) => {
+                  removeItem(itemId, user)
+                  setError('')
+                }}
+                product={product}
+                variant={variant}
+              />
             )
           })}
           {error ? <p className={styles.error} role="alert">{error}</p> : null}

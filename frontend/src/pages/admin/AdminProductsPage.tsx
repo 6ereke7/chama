@@ -1,11 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router'
-import { Button } from '../components/Button'
-import { TextField } from '../components/TextField'
-import { useAuth } from '../contexts/useAuth'
-import { useCatalog } from '../contexts/useCatalog'
-import type { Product } from '../types/domain'
-import { formatPrice } from '../lib/currency'
+import { Navigate } from 'react-router'
+import { Button } from '../../components/Button'
+import { AdminNavigation } from '../../components/admin/AdminNavigation'
+import { TextField } from '../../components/TextField'
+import { useAuth } from '../../hooks/useAuth'
+import { useCatalog } from '../../hooks/useCatalog'
+import type { Product } from '../../types/domain'
+import { formatPrice } from '../../lib/currency'
 import styles from './AdminPage.module.css'
 
 const localImages = [
@@ -125,10 +126,7 @@ export function AdminProductsPage() {
           <h1>Manage products</h1>
           <p className={styles.intro}>Changes are saved to this browser’s demo catalogue.</p>
         </div>
-        <nav className={styles.nav} aria-label="Admin navigation">
-          <Link to="/admin">Dashboard</Link>
-          <Link to="/admin/orders">Orders</Link>
-        </nav>
+        <AdminNavigation />
       </header>
       <p className={styles.notice}>Images use the bundled local demo illustrations. New catalog data is browser-local and will not publish to a store or server.</p>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}

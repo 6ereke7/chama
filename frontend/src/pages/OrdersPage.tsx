@@ -1,9 +1,9 @@
 import { Link } from 'react-router'
 import { PageState } from '../components/PageState'
 import { StatusBadge } from '../components/StatusBadge'
-import { useAuth } from '../contexts/useAuth'
-import { useOrders } from '../contexts/useOrders'
-import { useCatalog } from '../contexts/useCatalog'
+import { useAuth } from '../hooks/useAuth'
+import { useOrders } from '../hooks/useOrders'
+import { useCatalog } from '../hooks/useCatalog'
 import { formatPrice } from '../lib/currency'
 import styles from './OrdersPage.module.css'
 

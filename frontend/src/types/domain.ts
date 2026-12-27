@@ -46,11 +46,6 @@ export interface User {
   role: UserRole
 }
 
-export interface DemoSession {
-  id: string
-  userId: User['id']
-}
-
 export interface CartItem {
   id: string
   userId: User['id'] | null

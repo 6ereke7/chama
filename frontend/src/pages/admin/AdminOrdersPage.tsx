@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { Link, Navigate } from 'react-router'
-import { Button } from '../components/Button'
-import { StatusBadge } from '../components/StatusBadge'
-import { useAuth } from '../contexts/useAuth'
-import { useCatalog } from '../contexts/useCatalog'
-import { useOrders } from '../contexts/useOrders'
-import type { Order, OrderStatus } from '../types/domain'
-import { formatPrice } from '../lib/currency'
+import { Navigate } from 'react-router'
+import { Button } from '../../components/Button'
+import { AdminNavigation } from '../../components/admin/AdminNavigation'
+import { StatusBadge } from '../../components/StatusBadge'
+import { useAuth } from '../../hooks/useAuth'
+import { useCatalog } from '../../hooks/useCatalog'
+import { useOrders } from '../../hooks/useOrders'
+import type { Order, OrderStatus } from '../../types/domain'
+import { formatPrice } from '../../lib/currency'
 import styles from './AdminPage.module.css'
 
 function nextStatuses(status: OrderStatus): OrderStatus[] {
@@ -58,10 +59,7 @@ export function AdminOrdersPage() {
           <h1>Manage orders</h1>
           <p className={styles.intro}>Review all demo orders and advance them through the documented flow.</p>
         </div>
-        <nav className={styles.nav} aria-label="Admin navigation">
-          <Link to="/admin">Dashboard</Link>
-          <Link to="/admin/products">Products and stock</Link>
-        </nav>
+        <AdminNavigation />
       </header>
       <p className={styles.notice}>Only valid next steps are offered. Marking an order paid verifies its demo payment; expiring a pending order releases its reservation.</p>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}

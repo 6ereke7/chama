@@ -1,6 +1,6 @@
 import { Link } from 'react-router'
-import type { Product, ProductImage } from '../types/domain'
-import { formatPrice } from '../lib/currency'
+import type { Product, ProductImage } from '../../types/domain'
+import { formatPrice } from '../../lib/currency'
 import styles from './ProductCard.module.css'
 
 interface ProductCardProps {

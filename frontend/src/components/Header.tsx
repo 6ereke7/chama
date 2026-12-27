@@ -1,12 +1,16 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
+import { Button } from '../components/Button'
 import { LuLogOut, LuShoppingBag, LuUser } from 'react-icons/lu'
-import { useAuth } from '../contexts/useAuth'
-import { useCart } from '../contexts/useCart'
+import { useAuth } from '../hooks/useAuth'
+import { useCart } from '../hooks/useCart'
 import styles from './Header.module.css'
 
 export function Header() {
   const navigate = useNavigate()
   const { user, signOut } = useAuth()
+  const [signOutError, setSignOutError] = useState('')
+  const [signingOut, setSigningOut] = useState(false)
   const { getItemsFor } = useCart()
   const cartCount = getItemsFor(user).reduce((count, item) => count + item.quantity, 0)
 
@@ -30,12 +34,21 @@ export function Header() {
               </Link>
               <button
                 className={styles.signOut}
-                onClick={() => {
-                  signOut()
+                disabled={signingOut}
+                onClick={async () => {
+                  setSigningOut(true)
+                  setSignOutError('')
+                  const error = await signOut()
+                  setSigningOut(false)
+                  if (error) {
+                    setSignOutError(error)
+                    return
+                  }
                   navigate('/', { replace: true })
                 }}
                 type="button"
                 aria-label="Sign out"
+                aria-busy={signingOut}
               >
                 <LuLogOut size={20} aria-hidden="true" />
               </button>
@@ -43,6 +56,12 @@ export function Header() {
           ) : <Link className={styles.link} to="/sign-in">Sign in</Link>}
         </nav>
       </div>
+      {signOutError ? (
+        <div className={styles.error} role="alert">
+          <span>{signOutError}</span>
+          <Button onClick={() => setSignOutError('')} type="button" variant="text">Dismiss</Button>
+        </div>
+      ) : null}
     </header>
   )
 }
