@@ -7,6 +7,9 @@ bun install
 ```
 
 Copy `.env.example` to `.env` and fill in `DATABASE_URL` and `BETTER_AUTH_SECRET`.
+The server validates its required configuration at startup and reports every
+missing or invalid value before accepting requests. `DATABASE_URL` must be a
+PostgreSQL URL and `BETTER_AUTH_SECRET` must contain at least 32 characters.
 
 To run (with auto-reload):
 
@@ -30,9 +33,37 @@ Database schema/migrations:
 
 ```bash
 bun run db:generate   # generate SQL migration from src/db/*.ts
+bun run db:migrate    # apply committed migrations
 bun run db:push       # push schema to DATABASE_URL
 ```
 
-Run `bun fmt` to format the code.
+The migration in `drizzle/` is the source-controlled schema history. Review
+generated migrations before applying them to a database; use `db:push` only
+for disposable local development databases.
+
+API foundation checks:
+
+```text
+GET /api/health         # liveness check
+GET /api/health/ready   # database connectivity check
+GET /api/auth/session   # current cookie session; returns null when signed out
+GET /api/admin/session  # signed-in admin identity only
+```
+
+API requests accept credentialed browser requests only from `APP_URL`.
+The browser must send cookies with `credentials: 'include'`.
+
+Public sign-up always creates a `customer`; role changes sent through public
+user-update endpoints are rejected. Promote an existing account to admin only
+from a trusted operator shell after the account is registered:
+
+```bash
+bun run auth:promote-admin admin@example.com
+```
+
+The promotion command updates only an existing matching account and never
+creates a user. Cart, order, payment verification, and admin-session routes
+require a valid database-backed Better Auth session. Admin routes additionally
+check the current role from that session.
 
 This project was created using `bun init` in bun v1.4.5. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.

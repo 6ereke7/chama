@@ -8,6 +8,13 @@
       "when": 1798214388261,
       "tag": "0000_careful_vindicator",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798359646677,
+      "tag": "0001_right_slapstick",
+      "breakpoints": true
     }
   ]
 }

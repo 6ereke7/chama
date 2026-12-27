@@ -2,7 +2,18 @@
 // Better Auth's user, session, account and verification tables live in
 // ./auth-schema.ts and are passed to the adapter along with this schema.
 
-import { pgTable, serial, varchar, text, integer, boolean, timestamp } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import {
+  boolean,
+  check,
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  unique,
+  varchar,
+} from 'drizzle-orm/pg-core'
 
 export const products = pgTable('products', {
   id: serial('id').primaryKey(),
@@ -12,7 +23,9 @@ export const products = pgTable('products', {
   price: integer('price').notNull(), // santim (1 ETB = 100 santim)
   active: boolean('active').notNull().default(true),
   createdAt: timestamp('created_at').notNull().defaultNow(),
-})
+}, (table) => [
+  check('products_price_positive', sql`${table.price} > 0`),
+])
 
 export const productImages = pgTable('product_images', {
   id: serial('id').primaryKey(),
@@ -20,7 +33,9 @@ export const productImages = pgTable('product_images', {
   url: text('url').notNull(),
   colour: varchar('colour', { length: 64 }),
   position: integer('position').notNull().default(0),
-})
+}, (table) => [
+  check('product_images_position_nonnegative', sql`${table.position} >= 0`),
+])
 
 export const variants = pgTable('variants', {
   id: serial('id').primaryKey(),
@@ -29,14 +44,20 @@ export const variants = pgTable('variants', {
   colour: varchar('colour', { length: 64 }).notNull(),
   stock: integer('stock').notNull().default(0),
   reserved: integer('reserved').notNull().default(0),
-})
+}, (table) => [
+  unique('variants_product_size_colour_unique').on(table.productId, table.size, table.colour),
+  check('variants_stock_nonnegative', sql`${table.stock} >= 0`),
+  check('variants_reserved_within_stock', sql`${table.reserved} >= 0 AND ${table.reserved} <= ${table.stock}`),
+])
 
 export const cartItems = pgTable('cart_items', {
   id: serial('id').primaryKey(),
   userId: varchar('user_id', { length: 255 }).notNull(),
   variantId: integer('variant_id').notNull().references(() => variants.id),
   quantity: integer('quantity').notNull().default(1),
-})
+}, (table) => [
+  check('cart_items_quantity_positive', sql`${table.quantity} > 0`),
+])
 
 export const orders = pgTable('orders', {
   id: serial('id').primaryKey(),
@@ -49,7 +70,14 @@ export const orders = pgTable('orders', {
   phone: text('phone').notNull(),
   expiresAt: timestamp('expires_at'),
   createdAt: timestamp('created_at').notNull().defaultNow(),
-})
+}, (table) => [
+  check('orders_amounts_consistent', sql`
+    ${table.subtotal} >= 0
+    AND ${table.deliveryFee} >= 0
+    AND ${table.total} = ${table.subtotal} + ${table.deliveryFee}
+  `),
+  check('orders_status_valid', sql`${table.status} IN ('pending_payment', 'paid', 'processing', 'shipped', 'delivered', 'expired', 'needs_review')`),
+])
 
 export const orderItems = pgTable('order_items', {
   id: serial('id').primaryKey(),
@@ -57,7 +85,10 @@ export const orderItems = pgTable('order_items', {
   variantId: integer('variant_id').notNull().references(() => variants.id),
   quantity: integer('quantity').notNull(),
   unitPrice: integer('unit_price').notNull(), // santim, price at purchase time
-})
+}, (table) => [
+  check('order_items_quantity_positive', sql`${table.quantity} > 0`),
+  check('order_items_unit_price_nonnegative', sql`${table.unitPrice} >= 0`),
+])
 
 export const payments = pgTable('payments', {
   id: serial('id').primaryKey(),
@@ -66,4 +97,7 @@ export const payments = pgTable('payments', {
   amount: integer('amount').notNull(), // santim
   status: varchar('status', { length: 32 }).notNull(),
   verifiedAt: timestamp('verified_at'),
-})
+}, (table) => [
+  check('payments_amount_nonnegative', sql`${table.amount} >= 0`),
+  check('payments_status_valid', sql`${table.status} IN ('pending', 'verified', 'failed')`),
+])

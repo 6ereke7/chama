@@ -1,0 +1,8 @@
+import { migrate } from 'drizzle-orm/postgres-js/migrator'
+import { db, sql } from './client.ts'
+
+try {
+  await migrate(db, { migrationsFolder: './drizzle' })
+} finally {
+  await sql.end({ timeout: 5 })
+}

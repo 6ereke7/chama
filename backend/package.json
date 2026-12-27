@@ -8,6 +8,8 @@
     "start": "bun run index.ts",
     "typecheck": "bun check",
     "db:generate": "drizzle-kit generate",
+    "db:migrate": "bun run src/db/migrate.ts",
+    "auth:promote-admin": "bun run src/auth/promote-admin.ts",
     "db:push": "drizzle-kit push"
   },
   "devDependencies": {

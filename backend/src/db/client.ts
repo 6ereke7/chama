@@ -8,5 +8,9 @@ import { env } from '../config/env.ts'
 import * as authSchema from './auth-schema.ts'
 import * as schema from './schema.ts'
 
-export const sql = postgres(env.DATABASE_URL)
+export const sql = postgres(env.DATABASE_URL, {
+  max: 5,
+  idle_timeout: 20,
+  connect_timeout: 10,
+})
 export const db = drizzle(sql, { schema: { ...schema, ...authSchema } })
