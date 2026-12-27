@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import { db } from '../db/client.ts'
-import { productImages, products } from '../db/schema.ts'
+import { productImages, products, variants } from '../db/schema.ts'
 
 export type ProductSeed = {
   name: string
@@ -12,6 +12,11 @@ export type ProductSeed = {
     alt: string
     colour: string
     position: number
+  }[]
+  variants: {
+    size: number
+    colour: string
+    stock: number
   }[]
 }
 
@@ -60,6 +65,18 @@ export async function seedProducts(productSeeds: ProductSeed[]) {
             position: image.position,
           })
         }
+      }
+
+      if (productSeed.variants.length > 0) {
+        await tx.insert(variants).values(productSeed.variants.map((variant) => ({
+          productId: product.id,
+          size: String(variant.size),
+          colour: variant.colour,
+          stock: variant.stock,
+          active: true,
+        }))).onConflictDoNothing({
+          target: [variants.productId, variants.size, variants.colour],
+        })
       }
     }
   })

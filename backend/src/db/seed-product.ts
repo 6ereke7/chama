@@ -115,6 +115,8 @@ const seedProducts: SeedProduct[] = [
   },
 ]
 
+const sizes = Array.from({ length: 10 }, (_, index) => index + 36)
+const initialStockPerSize = 2
 const imageDirectory = new URL('../../uploads/products/', import.meta.url)
 
 async function ensureSeedImagesExist() {
@@ -145,10 +147,18 @@ async function seed() {
       colour: image.colour,
       position,
     })),
+    variants: product.images.flatMap((image) => sizes.map((size) => ({
+      size,
+      colour: image.colour,
+      stock: initialStockPerSize,
+    }))),
   }))
   await saveProducts(products)
 
-  console.info(`Seeded ${seedProducts.length} products and ${seedProducts.length * 2} product images.`)
+  const variantCount = products.reduce((count, product) => count + product.variants.length, 0)
+  console.info(
+    `Seeded ${seedProducts.length} products, ${seedProducts.length * 2} product images, and ${variantCount} size variants.`,
+  )
 }
 
 function capitalize(value: string) {

@@ -5,7 +5,7 @@ import styles from './ProductCard.module.css'
 
 interface ProductCardProps {
   product: Product
-  image: ProductImage
+  image?: ProductImage
   colours: string[]
 }
 
@@ -14,14 +14,16 @@ export function ProductCard({ product, image, colours }: ProductCardProps) {
     <article className={styles.card}>
       <Link className={styles.link} to={`/products/${product.slug}`}>
         <div className={styles.imageWrap}>
-          <img
-            className={styles.image}
-            src={image.url}
-            alt={image.alt}
-            loading="lazy"
-            width="640"
-            height="640"
-          />
+          {image ? (
+            <img
+              className={styles.image}
+              src={image.url}
+              alt={image.alt}
+              loading="lazy"
+              width="640"
+              height="640"
+            />
+          ) : <span className={styles.imagePlaceholder}>Image unavailable</span>}
         </div>
         <div className={styles.details}>
           <div className={styles.titleRow}>

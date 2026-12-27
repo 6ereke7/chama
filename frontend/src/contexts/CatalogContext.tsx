@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { products as initialProducts, productImages as initialImages } from '../../data/products'
 import { variants as initialVariants } from '../../data/variants'
+import type { CatalogProduct } from '../api/products'
 import type { Product, ProductImage, User, Variant } from '../types/domain'
 import { CatalogContext } from './CatalogStore'
 
@@ -83,6 +84,20 @@ function canManage(user: User): boolean {
 
 export function CatalogProvider({ children }: { children: ReactNode }) {
   const [catalog, setCatalog] = useState<CatalogState>(readCatalog)
+
+  const syncProduct = useCallback((product: CatalogProduct) => {
+    setCatalog((current) => ({
+      products: [...current.products.filter((item) => item.id !== product.id), product],
+      productImages: [
+        ...current.productImages.filter((image) => image.productId !== product.id),
+        ...product.images,
+      ],
+      variants: [
+        ...current.variants.filter((variant) => variant.productId !== product.id),
+        ...product.variants,
+      ],
+    }))
+  }, [])
 
   useEffect(() => {
     try {
@@ -198,12 +213,13 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     ...catalog,
+    syncProduct,
     saveProduct,
     createVariant,
     updateVariant,
     setVariantActive,
     setProductActive,
-  }), [catalog, saveProduct, createVariant, updateVariant, setVariantActive, setProductActive])
+  }), [catalog, syncProduct, saveProduct, createVariant, updateVariant, setVariantActive, setProductActive])
 
   return <CatalogContext.Provider value={value}>{children}</CatalogContext.Provider>
 }

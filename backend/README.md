@@ -43,10 +43,11 @@ generated migrations before applying them to a database; use `db:push` only
 for disposable local development databases.
 
 Run `db:seed:products` after applying migrations to insert or update the eight
-starter products and their sixteen local product images in one transaction.
-The seed is safe to rerun and stores image URLs under
-`/api/uploads/products/`. It does not create size/stock variants because the
-starter product data does not specify sizes or inventory.
+starter products, their sixteen local product images, and 160 colour/size
+variants (EU sizes 36–45, two pairs per size) in one transaction. The seed is
+safe to rerun: it updates product and image details, creates missing variants,
+and leaves existing variant inventory unchanged. Image URLs are stored under
+`/api/uploads/products/`.
 
 API foundation checks:
 
