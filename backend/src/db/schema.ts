@@ -31,6 +31,7 @@ export const productImages = pgTable('product_images', {
   id: serial('id').primaryKey(),
   productId: integer('product_id').notNull().references(() => products.id),
   url: text('url').notNull(),
+  alt: text('alt').notNull().default(''),
   colour: varchar('colour', { length: 64 }),
   position: integer('position').notNull().default(0),
 }, (table) => [
@@ -44,6 +45,7 @@ export const variants = pgTable('variants', {
   colour: varchar('colour', { length: 64 }).notNull(),
   stock: integer('stock').notNull().default(0),
   reserved: integer('reserved').notNull().default(0),
+  active: boolean('active').notNull().default(true),
 }, (table) => [
   unique('variants_product_size_colour_unique').on(table.productId, table.size, table.colour),
   check('variants_stock_nonnegative', sql`${table.stock} >= 0`),

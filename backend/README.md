@@ -48,7 +48,36 @@ GET /api/health         # liveness check
 GET /api/health/ready   # database connectivity check
 GET /api/auth/session   # current cookie session; returns null when signed out
 GET /api/admin/session  # signed-in admin identity only
+GET /api/products       # public active catalogue
+GET /api/products/:slug # public active product detail
 ```
+
+The catalogue list accepts optional `size`, `colour`, `minPriceSantim`, and
+`maxPriceSantim` query parameters. Size and colour filters match an active
+variant with available stock; prices are integer santim. Product detail
+includes ordered images and only active, in-stock variants. Both public
+catalogue responses omit inactive products and variants.
+
+Catalogue management requires an admin session:
+
+```text
+GET   /api/products/admin # all products, including hidden products/variants
+POST  /api/products       # create a product, optionally with images
+PATCH /api/products/:id   # edit fields/images; set active=false to hide
+GET   /api/variants       # list variants, optionally filtered by productId
+POST  /api/variants       # create a variant
+PATCH /api/variants/:id   # edit a variant; set active=false to hide
+```
+
+Product image input supports `url`, `alt`, optional `colour`, and `position`.
+Variant sizes and product prices are supplied as positive integer EU sizes and
+santim respectively. Stock updates are atomic and return `409 STOCK_RESERVED`
+when the requested stock is below quantities currently reserved.
+
+API modules handle HTTP routing, authentication, validation, and response
+formatting. Database access and catalogue/stock business rules belong in
+`src/services/`; route handlers should call service functions instead of
+querying the database directly.
 
 API requests accept credentialed browser requests only from `APP_URL`.
 The browser must send cookies with `credentials: 'include'`.

@@ -8,20 +8,15 @@ import { cart } from './cart.ts'
 import { orders } from './orders.ts'
 import { payments } from './payments.ts'
 import { admin } from './admin.ts'
-import { sql } from '../db/client.ts'
+import { isDatabaseReady } from '../services/database.ts'
 
 export const api = new Hono()
   .get('/health', (c) => c.json({ status: 'ok' }))
   .get('/health/ready', async (c) => {
-    try {
-      await sql`select 1`
-      return c.json({ status: 'ready', database: 'connected' })
-    } catch (error) {
-      console.error('Database readiness check failed.', error)
-      return c.json({
-        error: { code: 'DATABASE_UNAVAILABLE', message: 'The database is unavailable.' },
-      }, 503)
-    }
+    if (await isDatabaseReady()) return c.json({ status: 'ready', database: 'connected' })
+    return c.json({
+      error: { code: 'DATABASE_UNAVAILABLE', message: 'The database is unavailable.' },
+    }, 503)
   })
   .route('/auth', authRoutes)
   .route('/products', products)
