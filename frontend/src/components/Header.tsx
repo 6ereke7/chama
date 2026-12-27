@@ -18,7 +18,7 @@ export function Header() {
     <header className={styles.header}>
       <div className={styles.inner}>
         <Link className={styles.brand} to="/" aria-label="Chama home">
-          Chama <span className={styles.amharic} lang="am">ጫማ</span>
+          <img src="/logo.svg" alt="" />
         </Link>
         <nav className={styles.nav} aria-label="Main navigation">
           <Link className={styles.link} to="/">Shop</Link>
