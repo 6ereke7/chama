@@ -1,12 +1,22 @@
-import { useState, type FormEvent } from 'react'
+import axios from 'axios'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router'
+import {
+  createAdminProduct,
+  createAdminVariant,
+  getAdminProducts,
+  updateAdminProduct,
+  updateAdminVariant,
+  type CreateProductInput,
+  type ProductImageInput,
+} from '../../api/adminCatalog'
+import type { CatalogProduct } from '../../api/products'
 import { Button } from '../../components/Button'
 import { AdminNavigation } from '../../components/admin/AdminNavigation'
 import { TextField } from '../../components/TextField'
 import { useAuth } from '../../hooks/useAuth'
-import { useCatalog } from '../../hooks/useCatalog'
-import type { Product } from '../../types/domain'
 import { formatPrice } from '../../lib/currency'
+import type { Product } from '../../types/domain'
 import styles from './AdminPage.module.css'
 
 const localImages = [
@@ -43,9 +53,58 @@ function draftFor(product: Product, image: string): ProductDraft {
   }
 }
 
+function requestError(error: unknown): string {
+  if (axios.isAxiosError(error)) {
+    const body: unknown = error.response?.data
+    if (typeof body === 'object' && body !== null && 'error' in body) {
+      const apiError: unknown = body.error
+      if (typeof apiError === 'object' && apiError !== null
+        && 'message' in apiError && typeof apiError.message === 'string') {
+        return apiError.message
+      }
+    }
+  }
+  return error instanceof Error ? error.message : 'The catalogue request failed. Please try again.'
+}
+
+function productImagesForSave(
+  product: CatalogProduct | undefined,
+  imageUrl: string,
+  productName: string,
+): ProductImageInput[] {
+  const alt = `${productName} product illustration`
+  if (!product || product.images.length === 0) {
+    return [{ url: imageUrl, alt, position: 0 }]
+  }
+
+  let replacedPrimary = false
+  const images = product.images.map((image) => {
+    if (image.position === 0 && !replacedPrimary) {
+      replacedPrimary = true
+      return {
+        url: imageUrl,
+        alt,
+        colour: image.colour || null,
+        position: image.position,
+      }
+    }
+    return {
+      url: image.url,
+      alt: image.alt,
+      colour: image.colour || null,
+      position: image.position,
+    }
+  })
+  if (!replacedPrimary) images.unshift({ url: imageUrl, alt, colour: null, position: 0 })
+  return images
+}
+
 export function AdminProductsPage() {
   const { user } = useAuth()
-  const { products, productImages, variants, saveProduct, createVariant, updateVariant, setVariantActive, setProductActive } = useCatalog()
+  const [products, setProducts] = useState<CatalogProduct[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSaving, setIsSaving] = useState(false)
+  const [loadError, setLoadError] = useState('')
   const [newProduct, setNewProduct] = useState<ProductDraft>({
     id: '',
     name: '',
@@ -54,69 +113,140 @@ export function AdminProductsPage() {
     price: '',
     image: localImages[0],
   })
-  const [newVariant, setNewVariant] = useState({ productId: products[0]?.id ?? '', size: '', colour: '', stock: '0' })
+  const [newVariant, setNewVariant] = useState({ productId: '', size: '', colour: '', stock: '0' })
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [stockDrafts, setStockDrafts] = useState<Record<string, string>>({})
 
-  if (!user || user.role !== 'admin') return <Navigate to="/sign-in" replace />
-  const admin = user
-
-  function saveDraft(draft: ProductDraft, active = true) {
-    const priceEtb = Number(draft.price)
-    const product: Product = {
-      id: draft.id || `product-${slugify(draft.name)}-${crypto.randomUUID().slice(0, 8)}`,
-      name: draft.name.trim(),
-      slug: slugify(draft.slug),
-      description: draft.description.trim(),
-      priceSantim: Math.round(priceEtb * 100),
-      active,
+  useEffect(() => {
+    let cancelled = false
+    getAdminProducts()
+      .then((result) => {
+        if (!cancelled) {
+          setProducts(result)
+          setLoadError('')
+        }
+      })
+      .catch((loadFailure: unknown) => {
+        if (!cancelled) setLoadError(requestError(loadFailure))
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
-    const result = saveProduct(admin, product, draft.image, `${product.name} product illustration`)
-    if (result) {
-      setError(result)
+  }, [])
+
+  if (!user || user.role !== 'admin') return <Navigate to="/sign-in" replace />
+
+  async function refreshProducts() {
+    const latest = await getAdminProducts()
+    setProducts(latest)
+  }
+
+  async function performMutation<T>(action: () => Promise<T>, successMessage: string): Promise<T | undefined> {
+    setError('')
+    setMessage('')
+    setIsSaving(true)
+    try {
+      const result = await action()
+      setMessage(successMessage)
+      try {
+        await refreshProducts()
+        setLoadError('')
+      } catch (refreshFailure) {
+        setError(`Saved successfully, but the product list could not be refreshed: ${requestError(refreshFailure)}`)
+      }
+      return result
+    } catch (failure) {
+      setError(requestError(failure))
+      return undefined
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  async function saveDraft(
+    draft: ProductDraft,
+    active = true,
+    existing?: CatalogProduct,
+  ): Promise<boolean> {
+    const priceEtb = Number(draft.price)
+    const priceSantim = Math.round(priceEtb * 100)
+    if (!Number.isFinite(priceEtb) || !Number.isSafeInteger(priceSantim)
+      || priceSantim < 1 || priceSantim > 2_147_483_647) {
+      setError('Enter a valid price greater than zero.')
       setMessage('')
       return false
     }
-    setError('')
-    setMessage(`${product.name} saved.`)
-    return true
+
+    const productName = draft.name.trim()
+    const payload = {
+      name: productName,
+      slug: slugify(draft.slug),
+      description: draft.description.trim(),
+      priceSantim,
+      active,
+      images: productImagesForSave(existing, draft.image, productName),
+    }
+    const savedProduct = await performMutation(
+      () => existing
+        ? updateAdminProduct(existing.id, payload)
+        : createAdminProduct(payload satisfies CreateProductInput),
+      `${productName} saved.`,
+    )
+    return savedProduct !== undefined
   }
 
-  function handleCreateProduct(event: FormEvent<HTMLFormElement>) {
+  async function handleCreateProduct(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const draft = {
-      ...newProduct,
-      id: `product-${slugify(newProduct.name)}-${crypto.randomUUID().slice(0, 8)}`,
-    }
-    if (saveDraft(draft)) {
-      setNewVariant((current) => ({ ...current, productId: draft.id }))
+    const created = await performMutation(
+      () => createAdminProduct({
+        name: newProduct.name.trim(),
+        slug: slugify(newProduct.slug),
+        description: newProduct.description.trim(),
+        priceSantim: Math.round(Number(newProduct.price) * 100),
+        active: true,
+        images: productImagesForSave(undefined, newProduct.image, newProduct.name.trim()),
+      }),
+      `${newProduct.name.trim()} saved.`,
+    )
+    if (created) {
+      setNewVariant((current) => ({ ...current, productId: created.id }))
       setNewProduct({ id: '', name: '', slug: '', description: '', price: '', image: localImages[0] })
     }
   }
 
-  function handleCreateVariant(event: FormEvent<HTMLFormElement>) {
+  async function handleCreateVariant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const result = createVariant(admin, {
-      productId: newVariant.productId,
-      size: Number(newVariant.size),
-      colour: newVariant.colour,
-      stock: Number(newVariant.stock),
-      active: true,
-    })
-    setError(result ?? '')
-    setMessage(result ? '' : 'Variant added.')
-    if (!result) setNewVariant({ ...newVariant, size: '', colour: '', stock: '0' })
+    const created = await performMutation(
+      () => createAdminVariant({
+        productId: newVariant.productId,
+        size: Number(newVariant.size),
+        colour: newVariant.colour.trim(),
+        stock: Number(newVariant.stock),
+        active: true,
+      }),
+      'Variant added.',
+    )
+    if (created) setNewVariant((current) => ({ ...current, size: '', colour: '', stock: '0' }))
   }
 
-  function saveStock(variantId: string) {
-    const variant = variants.find((item) => item.id === variantId)
-    if (!variant) return
-    const stock = Number(stockDrafts[variantId] ?? variant.stock)
-    const result = updateVariant(admin, { ...variant, stock })
-    setError(result ?? '')
-    setMessage(result ? '' : 'Stock updated.')
+  async function saveStock(variantId: string, currentStock: number) {
+    const stock = Number(stockDrafts[variantId] ?? currentStock)
+    const updated = await performMutation(
+      () => updateAdminVariant(variantId, { stock }),
+      'Stock updated.',
+    )
+    if (updated) {
+      setStockDrafts((current) => ({ ...current, [variantId]: String(updated.stock) }))
+    }
   }
+
+  const selectedProductId = products.some((product) => product.id === newVariant.productId)
+    ? newVariant.productId
+    : products[0]?.id ?? ''
 
   return (
     <div className={styles.page}>
@@ -124,13 +254,35 @@ export function AdminProductsPage() {
         <div>
           <p className={styles.eyebrow}>Admin · Products and stock</p>
           <h1>Manage products</h1>
-          <p className={styles.intro}>Changes are saved to this browser’s demo catalogue.</p>
+          <p className={styles.intro}>Product, variant, and stock changes are saved to the store.</p>
         </div>
         <AdminNavigation />
       </header>
-      <p className={styles.notice}>Images use the bundled local demo illustrations. New catalog data is browser-local and will not publish to a store or server.</p>
+      <p className={styles.notice}>Product records and bundled illustration URLs are saved on the server. Image uploads are not available yet.</p>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {message ? <p className={styles.message} role="status">{message}</p> : null}
+      {loadError ? (
+        <div className={styles.error} role="alert">
+          <p>{loadError}</p>
+          <Button
+            onClick={async () => {
+              setIsLoading(true)
+              setLoadError('')
+              try {
+                await refreshProducts()
+              } catch (failure) {
+                setLoadError(requestError(failure))
+              } finally {
+                setIsLoading(false)
+              }
+            }}
+            type="button"
+            variant="secondary"
+          >
+            Retry loading products
+          </Button>
+        </div>
+      ) : null}
 
       <section className={styles.section} aria-labelledby="create-product-title">
         <form className={styles.form} onSubmit={handleCreateProduct}>
@@ -150,7 +302,7 @@ export function AdminProductsPage() {
             <TextField label="URL slug" name="new-product-slug" onChange={(event) => setNewProduct((draft) => ({ ...draft, slug: event.target.value }))} required value={newProduct.slug} />
             <TextField label="Price (ETB)" name="new-product-price" min="0.01" onChange={(event) => setNewProduct((draft) => ({ ...draft, price: event.target.value }))} required step="0.01" type="number" value={newProduct.price} />
             <label>
-              <span>Local product image</span>
+              <span>Bundled demo image</span>
               <select onChange={(event) => setNewProduct((draft) => ({ ...draft, image: event.target.value }))} value={newProduct.image}>
                 {localImages.map((image) => <option key={image} value={image}>{image.split('/').at(-1)}</option>)}
               </select>
@@ -160,7 +312,9 @@ export function AdminProductsPage() {
               <textarea onChange={(event) => setNewProduct((draft) => ({ ...draft, description: event.target.value }))} required value={newProduct.description} />
             </label>
           </div>
-          <div className={styles.actions}><Button type="submit">Add product</Button></div>
+          <div className={styles.actions}>
+            <Button disabled={isSaving} isLoading={isSaving} type="submit">Add product</Button>
+          </div>
         </form>
       </section>
 
@@ -173,7 +327,7 @@ export function AdminProductsPage() {
               <select
                 onChange={(event) => setNewVariant((current) => ({ ...current, productId: event.target.value }))}
                 required
-                value={newVariant.productId}
+                value={selectedProductId}
               >
                 {products.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -182,7 +336,7 @@ export function AdminProductsPage() {
             <TextField label="Colour" name="new-variant-colour" onChange={(event) => setNewVariant((current) => ({ ...current, colour: event.target.value }))} required value={newVariant.colour} />
             <TextField label="Stock" name="new-variant-stock" min="0" onChange={(event) => setNewVariant((current) => ({ ...current, stock: event.target.value }))} required type="number" value={newVariant.stock} />
           </div>
-          <Button disabled={products.length === 0} type="submit">Add variant</Button>
+          <Button disabled={products.length === 0 || isSaving} isLoading={isSaving} type="submit">Add variant</Button>
         </form>
       </section>
 
@@ -191,11 +345,13 @@ export function AdminProductsPage() {
           <h2 id="products-title">Products and variants</h2>
           <p>{products.length} products</p>
         </div>
-        {products.length === 0 ? <div className={styles.empty}>No products yet. Add the first product above.</div> : null}
+        {isLoading ? <div className={styles.empty} role="status">Loading products…</div> : null}
+        {!isLoading && !loadError && products.length === 0
+          ? <div className={styles.empty}>No products yet. Add the first product above.</div>
+          : null}
         <div className={styles.cards}>
           {products.map((product) => {
-            const image = productImages.find((item) => item.productId === product.id && item.position === 0)
-            const productVariants = variants.filter((variant) => variant.productId === product.id)
+            const image = product.images.find((item) => item.position === 0)
             const initialDraft = draftFor(product, image?.url ?? localImages[0])
             return (
               <article className={`${styles.productCard} ${product.active ? '' : styles.hidden}`} key={product.id}>
@@ -207,10 +363,12 @@ export function AdminProductsPage() {
                       <p className={styles.productMeta}>/{product.slug} · {formatPrice(product.priceSantim)}</p>
                     </div>
                     <Button
+                      disabled={isSaving}
                       onClick={() => {
-                        const result = setProductActive(admin, product.id, !product.active)
-                        setError(result ?? '')
-                        setMessage(result ? '' : `${product.active ? 'Hidden' : 'Published'} ${product.name}.`)
+                        void performMutation(
+                          () => updateAdminProduct(product.id, { active: !product.active }),
+                          `${product.active ? 'Hidden' : 'Published'} ${product.name}.`,
+                        )
                       }}
                       type="button"
                       variant="secondary"
@@ -222,17 +380,19 @@ export function AdminProductsPage() {
                   <details className={styles.detailsForm}>
                     <summary>Edit product</summary>
                     <ProductEditor
+                      key={`${product.id}:${product.slug}:${product.priceSantim}:${product.description}:${image?.url ?? ''}`}
                       initialDraft={initialDraft}
-                      onSave={(draft) => saveDraft(draft, product.active)}
+                      isSaving={isSaving}
+                      onSave={(draft) => saveDraft(draft, product.active, product)}
                     />
                   </details>
                   <div className={styles.variantList}>
                     <div className={styles.sectionHeading}>
                       <h3>Sizes and stock</h3>
-                      <p>{productVariants.filter((variant) => variant.active).length} active variants</p>
+                      <p>{product.variants.filter((variant) => variant.active).length} active variants</p>
                     </div>
-                    {productVariants.length === 0 ? <p className={styles.stockHint}>No size variants. Add one below.</p> : null}
-                    {productVariants.map((variant) => (
+                    {product.variants.length === 0 ? <p className={styles.stockHint}>No size variants. Add one below.</p> : null}
+                    {product.variants.map((variant) => (
                       <div className={`${styles.variantRow} ${variant.active ? '' : styles.hidden}`} key={variant.id}>
                         <span className={styles.variantLabel}>{variant.colour} · EU {variant.size}</span>
                         <span className={styles.stockMeta}>{variant.reserved} reserved</span>
@@ -241,20 +401,23 @@ export function AdminProductsPage() {
                             <span className={styles.srOnly}>Stock for {variant.colour} EU {variant.size}</span>
                             <input
                               aria-label={`Stock for ${variant.colour} EU ${variant.size}`}
+                              disabled={isSaving}
                               min={variant.reserved}
                               onChange={(event) => setStockDrafts((current) => ({ ...current, [variant.id]: event.target.value }))}
                               type="number"
                               value={stockDrafts[variant.id] ?? String(variant.stock)}
                             />
                           </label>
-                          <Button className={styles.smallButton} onClick={() => saveStock(variant.id)} type="button" variant="secondary">Save</Button>
+                          <Button className={styles.smallButton} disabled={isSaving} onClick={() => void saveStock(variant.id, variant.stock)} type="button" variant="secondary">Save</Button>
                         </div>
                         <button
                           className={styles.toggleButton}
+                          disabled={isSaving}
                           onClick={() => {
-                            const result = setVariantActive(admin, variant.id, !variant.active)
-                            setError(result ?? '')
-                            setMessage(result ? '' : `${variant.active ? 'Hidden' : 'Shown'} ${variant.colour} EU ${variant.size}.`)
+                            void performMutation(
+                              () => updateAdminVariant(variant.id, { active: !variant.active }),
+                              `${variant.active ? 'Hidden' : 'Shown'} ${variant.colour} EU ${variant.size}.`,
+                            )
                           }}
                           type="button"
                         >
@@ -275,18 +438,21 @@ export function AdminProductsPage() {
 
 function ProductEditor({
   initialDraft,
+  isSaving,
   onSave,
 }: {
   initialDraft: ProductDraft
-  onSave: (draft: ProductDraft) => boolean
+  isSaving: boolean
+  onSave: (draft: ProductDraft) => Promise<boolean>
 }) {
   const [draft, setDraft] = useState(initialDraft)
   return (
     <form
       className={styles.form}
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault()
-        if (onSave(draft)) event.currentTarget.closest('details')?.removeAttribute('open')
+        const form = event.currentTarget
+        if (await onSave(draft)) form.closest('details')?.removeAttribute('open')
       }}
     >
       <div className={styles.fields}>
@@ -294,8 +460,9 @@ function ProductEditor({
         <TextField label="URL slug" name={`slug-${initialDraft.id}`} onChange={(event) => setDraft((current) => ({ ...current, slug: event.target.value }))} required value={draft.slug} />
         <TextField label="Price (ETB)" name={`price-${initialDraft.id}`} min="0.01" onChange={(event) => setDraft((current) => ({ ...current, price: event.target.value }))} required step="0.01" type="number" value={draft.price} />
         <label>
-          <span>Local product image</span>
+          <span>Bundled demo image</span>
           <select onChange={(event) => setDraft((current) => ({ ...current, image: event.target.value }))} value={draft.image}>
+            {!localImages.includes(draft.image) ? <option value={draft.image}>Keep current image · {draft.image}</option> : null}
             {localImages.map((image) => <option key={image} value={image}>{image.split('/').at(-1)}</option>)}
           </select>
         </label>
@@ -304,7 +471,7 @@ function ProductEditor({
           <textarea onChange={(event) => setDraft((current) => ({ ...current, description: event.target.value }))} required value={draft.description} />
         </label>
       </div>
-      <Button type="submit">Save changes</Button>
+      <Button disabled={isSaving} isLoading={isSaving} type="submit">Save changes</Button>
     </form>
   )
 }

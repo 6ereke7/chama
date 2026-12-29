@@ -13,7 +13,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const acceptSession = useCallback((nextUser: User | null) => {
     setUser(nextUser)
-    if (nextUser) mergeGuestCart(nextUser)
+    if (nextUser) void mergeGuestCart(nextUser)
   }, [mergeGuestCart])
 
   const refreshSession = useCallback(async (): Promise<AuthResult> => {

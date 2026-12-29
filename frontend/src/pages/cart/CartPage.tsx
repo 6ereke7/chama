@@ -8,11 +8,12 @@ import { useCatalog } from '../../hooks/useCatalog'
 import { DELIVERY_FEE_SANTIM } from '../../../data/constants'
 import { getAvailableStock } from '../../../data/variants'
 import { formatPrice } from '../../lib/currency'
+import { Button } from '../../components/Button'
 import styles from './CartPage.module.css'
 
 export function CartPage() {
   const { user } = useAuth()
-  const { getItemsFor, removeItem, setQuantity } = useCart()
+  const { getItemsFor, isSyncing, mergeGuestCart, removeItem, setQuantity, syncError } = useCart()
   const { productImages, products, variants } = useCatalog()
   const items = getItemsFor(user)
   const [error, setError] = useState('')
@@ -29,9 +30,29 @@ export function CartPage() {
   const subtotal = cartLines.reduce((total, line) => total + line.product.priceSantim * line.item.quantity, 0)
   const total = subtotal + (cartLines.length > 0 ? DELIVERY_FEE_SANTIM : 0)
 
+  if (cartLines.length === 0 && isSyncing) {
+    return <div className={styles.empty} role="status">Loading your saved bag…</div>
+  }
+
   if (cartLines.length === 0) {
     return (
       <div className={styles.empty}>
+        {syncError ? (
+          <div className={styles.error} role="alert">
+            <p>{syncError}</p>
+            {user ? (
+              <Button
+                disabled={isSyncing}
+                isLoading={isSyncing}
+                onClick={() => void mergeGuestCart(user)}
+                type="button"
+                variant="secondary"
+              >
+                Retry bag sync
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         <PageState
           title="Your bag is waiting"
           message="There is nothing in your bag yet. Find a pair that feels like you."
@@ -41,8 +62,8 @@ export function CartPage() {
     )
   }
 
-  function handleQuantity(itemId: string, quantity: number) {
-    const message = setQuantity(itemId, quantity, user)
+  async function handleQuantity(itemId: string, quantity: number) {
+    const message = await setQuantity(itemId, quantity, user)
     setError(message ?? '')
   }
 
@@ -66,16 +87,31 @@ export function CartPage() {
                 image={image}
                 item={item}
                 key={item.id}
-                onQuantityChange={handleQuantity}
+                onQuantityChange={(itemId, quantity) => void handleQuantity(itemId, quantity)}
                 onRemove={(itemId) => {
-                  removeItem(itemId, user)
-                  setError('')
+                  void removeItem(itemId, user).then((message) => setError(message ?? ''))
                 }}
                 product={product}
                 variant={variant}
               />
             )
           })}
+          {syncError ? (
+            <div className={styles.error} role="alert">
+              <p>{syncError}</p>
+              {user ? (
+                <Button
+                  disabled={isSyncing}
+                  isLoading={isSyncing}
+                  onClick={() => void mergeGuestCart(user)}
+                  type="button"
+                  variant="secondary"
+                >
+                  Retry bag sync
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
         </section>
 

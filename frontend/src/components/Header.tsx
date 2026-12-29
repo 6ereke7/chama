@@ -1,18 +1,21 @@
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
-import { Button } from '../components/Button'
-import { LuLogOut, LuShoppingBag, LuUser } from 'react-icons/lu'
-import { useAuth } from '../hooks/useAuth'
-import { useCart } from '../hooks/useCart'
-import styles from './Header.module.css'
+import { useState } from "react";
+import { Link, useNavigate } from "react-router";
+import { Button } from "../components/Button";
+import { LuLogOut, LuShoppingBag, LuUser } from "react-icons/lu";
+import { useAuth } from "../hooks/useAuth";
+import { useCart } from "../hooks/useCart";
+import styles from "./Header.module.css";
 
 export function Header() {
-  const navigate = useNavigate()
-  const { user, signOut } = useAuth()
-  const [signOutError, setSignOutError] = useState('')
-  const [signingOut, setSigningOut] = useState(false)
-  const { getItemsFor } = useCart()
-  const cartCount = getItemsFor(user).reduce((count, item) => count + item.quantity, 0)
+  const navigate = useNavigate();
+  const { user, signOut } = useAuth();
+  const [signOutError, setSignOutError] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+  const { getItemsFor } = useCart();
+  const cartCount = getItemsFor(user).reduce(
+    (count, item) => count + item.quantity,
+    0,
+  );
 
   return (
     <header className={styles.header}>
@@ -21,30 +24,35 @@ export function Header() {
           <img src="/logo.svg" alt="" />
         </Link>
         <nav className={styles.nav} aria-label="Main navigation">
-          <Link className={styles.link} to="/">Shop</Link>
+          <Link className={styles.link} to="/">
+            Shop
+          </Link>
           <Link className={styles.link} to="/cart">
             <LuShoppingBag size={24} aria-hidden="true" />
-            <span>Cart{cartCount > 0 ? ` (${cartCount})` : ''}</span>
+            <span>Cart{cartCount > 0 ? ` (${cartCount})` : ""}</span>
           </Link>
           {user ? (
             <>
-              <Link className={styles.link} to={user.role === 'admin' ? '/admin' : '/account'}>
+              <Link
+                className={styles.link}
+                to={user.role === "admin" ? "/admin" : "/account"}
+              >
                 <LuUser size={24} aria-hidden="true" />
-                <span>{user.name.split(' ')[0]}</span>
+                <span>{user.name.split(" ")[0]}</span>
               </Link>
               <button
                 className={styles.signOut}
                 disabled={signingOut}
                 onClick={async () => {
-                  setSigningOut(true)
-                  setSignOutError('')
-                  const error = await signOut()
-                  setSigningOut(false)
+                  setSigningOut(true);
+                  setSignOutError("");
+                  const error = await signOut();
+                  setSigningOut(false);
                   if (error) {
-                    setSignOutError(error)
-                    return
+                    setSignOutError(error);
+                    return;
                   }
-                  navigate('/', { replace: true })
+                  navigate("/", { replace: true });
                 }}
                 type="button"
                 aria-label="Sign out"
@@ -53,15 +61,25 @@ export function Header() {
                 <LuLogOut size={20} aria-hidden="true" />
               </button>
             </>
-          ) : <Link className={styles.link} to="/sign-in">Sign in</Link>}
+          ) : (
+            <Link className={styles.link} to="/sign-in">
+              Sign in
+            </Link>
+          )}
         </nav>
       </div>
       {signOutError ? (
         <div className={styles.error} role="alert">
           <span>{signOutError}</span>
-          <Button onClick={() => setSignOutError('')} type="button" variant="text">Dismiss</Button>
+          <Button
+            onClick={() => setSignOutError("")}
+            type="button"
+            variant="text"
+          >
+            Dismiss
+          </Button>
         </div>
       ) : null}
     </header>
-  )
+  );
 }

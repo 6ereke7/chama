@@ -6,14 +6,21 @@ import { and, eq, sql } from 'drizzle-orm'
 import { db } from '../db/client.ts'
 import { variants } from '../db/schema.ts'
 
-export async function reserveStock(variantId: number, quantity: number) {
+export type StockExecutor = Pick<typeof db, 'update'>
+
+export async function reserveStock(
+  executor: StockExecutor,
+  variantId: number,
+  quantity: number,
+) {
   // Conditional UPDATE: only reserve if enough available stock remains.
-  const result = await db
+  const result = await executor
     .update(variants)
     .set({ reserved: sql`${variants.reserved} + ${quantity}` })
     .where(
       and(
         eq(variants.id, variantId),
+        eq(variants.active, true),
         sql`${variants.stock} - ${variants.reserved} >= ${quantity}`,
       ),
     )
@@ -22,9 +29,19 @@ export async function reserveStock(variantId: number, quantity: number) {
   return result.length > 0
 }
 
-export async function releaseStock(variantId: number, reservedAmount: number) {
-  await db
+export async function releaseStock(
+  executor: StockExecutor,
+  variantId: number,
+  quantity: number,
+) {
+  const result = await executor
     .update(variants)
-    .set({ reserved: sql`${variants.reserved} - ${reservedAmount}` })
-    .where(eq(variants.id, variantId))
+    .set({ reserved: sql`${variants.reserved} - ${quantity}` })
+    .where(and(
+      eq(variants.id, variantId),
+      sql`${variants.reserved} >= ${quantity}`,
+    ))
+    .returning({ id: variants.id })
+
+  return result.length > 0
 }

@@ -1,28 +1,27 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate } from 'react-router'
+import { Link, Navigate } from 'react-router'
+import { createCheckoutOrder, type CheckoutOrder } from '../api/checkout'
 import { Button } from '../components/Button'
 import { TextField } from '../components/TextField'
 import { useAuth } from '../hooks/useAuth'
 import { useCart } from '../hooks/useCart'
-import { useOrders } from '../hooks/useOrders'
 import { useCatalog } from '../hooks/useCatalog'
-import { getAvailableStock } from '../../data/variants'
-import { DELIVERY_FEE_SANTIM } from '../../data/constants'
+import { apiErrorMessage } from '../lib/apiErrors'
 import { formatPrice } from '../lib/currency'
+import { DELIVERY_FEE_SANTIM } from '../../data/constants'
 import styles from './CheckoutPage.module.css'
 
 export function CheckoutPage() {
   const { user } = useAuth()
-  const { getItemsFor } = useCart()
-  const { createOrder } = useOrders()
+  const { clearFor, getItemsFor, isSyncing, syncError, mergeGuestCart } = useCart()
   const { products, variants } = useCatalog()
-  const navigate = useNavigate()
   const [line1, setLine1] = useState('')
   const [city, setCity] = useState('')
   const [region, setRegion] = useState('')
   const [phone, setPhone] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [createdOrder, setCreatedOrder] = useState<CheckoutOrder | null>(null)
 
   if (!user) return <Navigate to="/sign-in" replace state={{ from: { pathname: '/checkout' } }} />
   const signedInUser = user
@@ -34,29 +33,86 @@ export function CheckoutPage() {
   })
   const subtotal = lines.reduce((sum, line) => sum + line.product.priceSantim * line.item.quantity, 0)
 
-  if (lines.length === 0 || lines.length !== items.length || lines.some(({ item, variant }) => (
-    getAvailableStock(variant) < item.quantity
-  ))) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      const order = await createCheckoutOrder({ line1, city, region, phone })
+      clearFor(signedInUser)
+      setCreatedOrder(order)
+    } catch (failure) {
+      setError(apiErrorMessage(failure, 'Could not create the order. Please try again.'))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (createdOrder) {
+    return (
+      <section className={styles.confirmation} aria-labelledby="order-created-title">
+        <p className={styles.eyebrow}>Reservation created</p>
+        <h1 id="order-created-title">Your order is reserved</h1>
+        <p>Order reference <strong>{createdOrder.id}</strong></p>
+        <div className={styles.summary}>
+          {createdOrder.items.map((item, index) => (
+            <div className={styles.itemRow} key={`${item.variantId}-${index}`}>
+              <span>{item.productName} · {item.colour} · EU {item.size} × {item.quantity}</span>
+              <span>{formatPrice(item.unitPriceSantim * item.quantity)}</span>
+            </div>
+          ))}
+          <div className={styles.summaryRow}>
+            <span>Subtotal</span><span>{formatPrice(createdOrder.subtotalSantim)}</span>
+          </div>
+          <div className={styles.summaryRow}>
+            <span>Delivery</span><span>{formatPrice(createdOrder.deliveryFeeSantim)}</span>
+          </div>
+          <div className={styles.totalRow}>
+            <span>Total</span><span>{formatPrice(createdOrder.totalSantim)}</span>
+          </div>
+        </div>
+        <p className={styles.note}>
+          The server calculated your total and reserved stock until{' '}
+          {createdOrder.expiresAt ? new Date(createdOrder.expiresAt).toLocaleString() : 'the reservation expires'}.
+          Online payment is not connected yet, so this order is still awaiting payment.
+        </p>
+        <Link to="/">Continue shopping</Link>
+      </section>
+    )
+  }
+
+  if (isSyncing) {
+    return <div className={styles.empty} role="status">Loading your saved bag…</div>
+  }
+
+  if (syncError) {
     return (
       <div className={styles.empty}>
-        <h1>{items.length === 0 ? 'Your bag is empty' : 'Update your bag'}</h1>
-        <p>{items.length === 0 ? 'Add a pair before checking out.' : 'One or more items are no longer available in the selected quantity. Update or remove them before checking out.'}</p>
-        <Link to="/cart">{items.length === 0 ? 'Browse your bag' : 'Return to your bag'}</Link>
+        <h1>Could not sync your bag</h1>
+        <p role="alert">{syncError}</p>
+        <Button
+          isLoading={isSyncing}
+          onClick={() => void mergeGuestCart(signedInUser)}
+          type="button"
+          variant="secondary"
+        >
+          Retry bag sync
+        </Button>
+        <Link to="/cart">Return to your bag</Link>
       </div>
     )
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    const result = createOrder(signedInUser, items, { line1, city, region }, phone)
-    setBusy(false)
-    if (result.error || !result.orderId) {
-      setError(result.error ?? 'Could not create the order. Please try again.')
-      return
-    }
-    navigate(`/orders/${result.orderId}/payment`)
+  if (lines.length === 0 || lines.length !== items.length) {
+    return (
+      <div className={styles.empty}>
+        <h1>{items.length === 0 ? 'Your bag is empty' : 'Update your bag'}</h1>
+        <p>{items.length === 0
+          ? 'Add a pair before checking out.'
+          : 'A product in your bag is no longer available. Update or remove it before checking out.'}</p>
+        <Link to="/cart">{items.length === 0 ? 'Browse your bag' : 'Return to your bag'}</Link>
+      </div>
+    )
   }
 
   return (
@@ -64,7 +120,7 @@ export function CheckoutPage() {
       <header className={styles.heading}>
         <p className={styles.eyebrow}>Almost yours</p>
         <h1>Delivery details</h1>
-        <p>Complete the details below to reserve your selected sizes for 15 minutes.</p>
+        <p>Complete the details below. The server will recheck availability and reserve stock for 15 minutes.</p>
       </header>
 
       <div className={styles.layout}>
@@ -108,7 +164,7 @@ export function CheckoutPage() {
           <Button type="submit" isLoading={busy} loadingLabel="Creating your order">
             Reserve and continue
           </Button>
-          <p className={styles.note}>This frontend demo will not contact a payment provider or charge you.</p>
+          <p className={styles.note}>Online payment is not connected yet. No payment will be taken.</p>
         </form>
 
         <aside className={styles.summary} aria-labelledby="summary-title">
@@ -121,7 +177,8 @@ export function CheckoutPage() {
           ))}
           <div className={styles.summaryRow}><span>Subtotal</span><span>{formatPrice(subtotal)}</span></div>
           <div className={styles.summaryRow}><span>Delivery</span><span>{formatPrice(DELIVERY_FEE_SANTIM)}</span></div>
-          <div className={styles.totalRow}><span>Total</span><span>{formatPrice(subtotal + DELIVERY_FEE_SANTIM)}</span></div>
+          <div className={styles.totalRow}><span>Estimated total</span><span>{formatPrice(subtotal + DELIVERY_FEE_SANTIM)}</span></div>
+          <p className={styles.note}>Final prices and total are validated by the server.</p>
         </aside>
       </div>
     </div>

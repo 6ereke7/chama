@@ -14,7 +14,7 @@ function isInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isInteger(value)
 }
 
-function parseProduct(value: unknown): CatalogProduct {
+export function parseCatalogProduct(value: unknown): CatalogProduct {
   if (!isRecord(value)
     || typeof value.id !== 'string'
     || typeof value.name !== 'string'
@@ -86,7 +86,7 @@ export async function getProducts(): Promise<CatalogProduct[]> {
   if (!isRecord(response.data) || !Array.isArray(response.data.products)) {
     throw new Error('The catalogue service returned an invalid product list.')
   }
-  return response.data.products.map(parseProduct)
+  return response.data.products.map(parseCatalogProduct)
 }
 
 export async function getProduct(slug: string): Promise<CatalogProduct> {
@@ -94,5 +94,5 @@ export async function getProduct(slug: string): Promise<CatalogProduct> {
   if (!isRecord(response.data) || !('product' in response.data)) {
     throw new Error('The catalogue service returned an invalid product response.')
   }
-  return parseProduct(response.data.product)
+  return parseCatalogProduct(response.data.product)
 }

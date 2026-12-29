@@ -18,6 +18,9 @@
 .empty { display: grid; justify-items: start; gap: var(--space-3); }
 .empty h1, .empty p { margin: 0; }
 .empty a { color: var(--color-accent); font-weight: 700; }
+.confirmation { display: grid; gap: var(--space-4); max-width: 720px; margin-inline: auto; }
+.confirmation h1, .confirmation p { margin: 0; }
+.confirmation > a { color: var(--color-accent); font-weight: 700; }
 @media (max-width: 760px) {
   .layout { grid-template-columns: 1fr; gap: var(--space-6); }
   .summary { order: -1; }

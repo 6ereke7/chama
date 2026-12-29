@@ -46,7 +46,7 @@ export function CartItemRow({
               value={item.quantity}
               onChange={(event) => onQuantityChange(item.id, Number(event.target.value))}
             >
-              {Array.from({ length: available }, (_, index) => index + 1).map((quantity) => (
+              {Array.from({ length: Math.min(available, 99) }, (_, index) => index + 1).map((quantity) => (
                 <option key={quantity} value={quantity}>{quantity}</option>
               ))}
             </select>

@@ -58,6 +58,7 @@ export const cartItems = pgTable('cart_items', {
   variantId: integer('variant_id').notNull().references(() => variants.id),
   quantity: integer('quantity').notNull().default(1),
 }, (table) => [
+  unique('cart_items_user_variant_unique').on(table.userId, table.variantId),
   check('cart_items_quantity_positive', sql`${table.quantity} > 0`),
 ])
 

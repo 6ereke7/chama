@@ -46,6 +46,7 @@ export function ProductPage() {
   const [selectedColour, setSelectedColour] = useState<string | null>(null)
   const [selectedSize, setSelectedSize] = useState<number | null>(null)
   const [cartMessage, setCartMessage] = useState('')
+  const [isAdding, setIsAdding] = useState(false)
   const requestKey = `${slug ?? ''}:${retry}`
 
   useEffect(() => {
@@ -113,7 +114,7 @@ export function ProductPage() {
   const quantityInBag = selectedVariant
     ? getItemsFor(user).find((item) => item.variantId === selectedVariant.id)?.quantity ?? 0
     : 0
-  const canAddToBag = Boolean(selectedVariant && quantityInBag < available)
+  const canAddToBag = Boolean(selectedVariant && quantityInBag < Math.min(available, 99))
 
   function chooseColour(nextColour: string) {
     setSelectedColour(nextColour)
@@ -121,9 +122,11 @@ export function ProductPage() {
     setCartMessage('')
   }
 
-  function addSelectedVariant() {
+  async function addSelectedVariant() {
     if (!selectedVariant) return
-    const message = addItem(selectedVariant.id, user)
+    setIsAdding(true)
+    const message = await addItem(selectedVariant.id, user)
+    setIsAdding(false)
     setCartMessage(message ?? 'Added to your bag.')
   }
 
@@ -212,8 +215,9 @@ export function ProductPage() {
               </p>
               <Button
                 className={styles.addButton}
-                disabled={!canAddToBag}
-                onClick={addSelectedVariant}
+                disabled={!canAddToBag || isAdding}
+                isLoading={isAdding}
+                onClick={() => void addSelectedVariant()}
                 type="button"
               >
                 {quantityInBag > 0 && !canAddToBag ? 'Maximum in bag' : 'Add to bag'}
@@ -221,7 +225,11 @@ export function ProductPage() {
               <p className={styles.availability} aria-live="polite">{cartMessage}</p>
             </>
           ) : null}
-          <p className={styles.cartNote}>Your bag is saved on this device. Checkout uses a payment simulation and will not charge you.</p>
+          <p className={styles.cartNote}>
+            {user
+              ? 'Your bag is synced to your account. Checkout reserves stock; online payment is not available yet.'
+              : 'Your bag is saved on this device until you sign in. Checkout reserves stock; online payment is not available yet.'}
+          </p>
         </section>
       </div>
     </div>
