@@ -103,4 +103,28 @@ creates a user. Cart, order, payment verification, and admin-session routes
 require a valid database-backed Better Auth session. Admin routes additionally
 check the current role from that session.
 
+Checkout and Chapa test payment (F-05 to F-08, F-10):
+
+```text
+POST /api/orders                     # create a pending_payment order and reserve stock 15 min
+GET  /api/orders                     # current customer's order history
+GET  /api/orders/:id                 # one of the current customer's orders
+POST /api/orders/:id/payment         # start/reuse a Chapa hosted checkout link
+POST /api/payments/verify            # verify a payment with Chapa after redirect
+POST /api/webhooks/chapa             # authenticated Chapa v2 webhook (signature or Basic Auth)
+GET  /api/admin/orders               # all orders (admin)
+PATCH /api/admin/orders/:id/status   # advance order status (admin)
+```
+
+All prices, totals and status transitions are calculated and enforced by the
+server. Payment is fulfilled only after `GET /v2/payments/{ref}/verify` returns
+`data.status === "SUCCESS"` with matching amount, currency (`ETB`) and
+reference; duplicate notifications are no-ops. Expired orders have their Chapa
+link cancelled and their stock released; a payment confirmed after expiry moves
+the order to `needs_review` for admin handling. Configure `CHAPA_SECRET_KEY`
+and webhook credentials in `.env`; webhook authentication fails closed (503)
+until configured. Chapa requires an HTTPS `return_url`, so set `APP_URL` to
+your public HTTPS URL (a tunnel in development); the same URL is needed for
+webhook delivery.
+
 This project was created using `bun init` in bun v1.4.5. [Bun](https://bun.com) is a fast all-in-one JavaScript runtime.

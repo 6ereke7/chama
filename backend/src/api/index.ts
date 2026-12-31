@@ -8,6 +8,7 @@ import { variants } from './variants.ts'
 import { cart } from './cart.ts'
 import { orders } from './orders.ts'
 import { payments } from './payments.ts'
+import { webhooks } from './webhooks.ts'
 import { admin } from './admin.ts'
 import { isDatabaseReady } from '../services/database.ts'
 
@@ -29,6 +30,7 @@ export const api = new Hono()
   .route('/cart', cart)
   .route('/orders', orders)
   .route('/payments', payments)
+  .route('/webhooks', webhooks)
   .route('/admin', admin)
   .all('*', (c) => c.json({
     error: { code: 'NOT_FOUND', message: 'The requested API resource was not found.' },

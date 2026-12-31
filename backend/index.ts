@@ -9,11 +9,7 @@ import { expireOverdueOrders } from './src/services/checkout.ts'
 const app = createApp()
 const EXPIRY_INTERVAL_MS = 30_000
 
-let expiryInFlight = false
-
 async function runExpiryPass(reason: 'startup' | 'interval' | 'shutdown') {
-  if (expiryInFlight) return 0
-  expiryInFlight = true
   try {
     const expired = await expireOverdueOrders()
     if (expired > 0) {
@@ -23,8 +19,6 @@ async function runExpiryPass(reason: 'startup' | 'interval' | 'shutdown') {
   } catch (error: unknown) {
     console.error('Could not expire overdue orders and release their stock reservations.', error)
     return 0
-  } finally {
-    expiryInFlight = false
   }
 }
 

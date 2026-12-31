@@ -1,11 +1,15 @@
-import { and, eq, inArray, lte, sql } from 'drizzle-orm'
+import { and, desc, eq, inArray, lte, notInArray } from 'drizzle-orm'
 import { db } from '../db/client.ts'
-import { cartItems, orderItems, orders, products, variants } from '../db/schema.ts'
+import { cartItems, orderItems, orders, payments, products, variants } from '../db/schema.ts'
+import { cancelPayment, verifyPayment, type ChapaVerification } from './chapa.ts'
+import { serializeOrder, type OrderLine } from './orders.ts'
+import { settleVerifiedPayment } from './settlement.ts'
 import { releaseStock, reserveStock } from './stock.ts'
 
 const DELIVERY_FEE_SANTIM = 5_000
 const RESERVATION_MINUTES = 15
 const EXPIRY_BATCH_SIZE = 100
+const MAX_CHAPA_CHECKS_PER_SWEEP = 10
 
 type CheckoutInput = {
   line1: string
@@ -17,16 +21,6 @@ type CheckoutInput = {
 type CheckoutError = {
   error: { code: string; message: string }
   status: 400 | 409
-}
-
-type CheckoutItem = {
-  variantId: number
-  quantity: number
-  unitPriceSantim: number
-  productName: string
-  productSlug: string
-  colour: string
-  size: number
 }
 
 class CheckoutFailure extends Error {
@@ -111,13 +105,18 @@ export async function createCheckoutOrder(userId: string, input: CheckoutInput) 
         })
       }
       const expiresAt = new Date(Date.now() + RESERVATION_MINUTES * 60_000)
+      const address = JSON.stringify({
+        line1: input.line1.trim(),
+        city: input.city.trim(),
+        region: input.region.trim(),
+      })
       const [createdOrder] = await tx.insert(orders).values({
         userId,
         status: 'pending_payment',
         subtotal: subtotalSantim,
         deliveryFee: DELIVERY_FEE_SANTIM,
         total: totalSantim,
-        address: [input.line1.trim(), input.city.trim(), input.region.trim()].join(', '),
+        address,
         phone: input.phone.trim(),
         expiresAt,
       }).returning()
@@ -131,16 +130,17 @@ export async function createCheckoutOrder(userId: string, input: CheckoutInput) 
       })))
       await tx.delete(cartItems).where(eq(cartItems.userId, userId))
 
-      const items: CheckoutItem[] = rows.map((row) => ({
+      const lines: OrderLine[] = rows.map((row) => ({
+        orderId: createdOrder.id,
         variantId: row.variantId,
         quantity: row.quantity,
-        unitPriceSantim: row.productPrice,
+        unitPrice: row.productPrice,
         productName: row.productName,
         productSlug: row.productSlug,
         colour: row.colour,
-        size: Number(row.size),
+        size: row.size,
       }))
-      return serializeOrder(createdOrder, items)
+      return serializeOrder(createdOrder, lines)
     })
     return { order }
   } catch (error) {
@@ -149,89 +149,138 @@ export async function createCheckoutOrder(userId: string, input: CheckoutInput) 
   }
 }
 
-export async function expireOverdueOrders(now = new Date()): Promise<number> {
+let activeSweep: Promise<number> | null = null
+
+export function expireOverdueOrders(now = new Date()): Promise<number> {
+  if (activeSweep) return activeSweep
+  const sweep = runExpirySweep(now).finally(() => {
+    activeSweep = null
+  })
+  activeSweep = sweep
+  return sweep
+}
+
+async function runExpirySweep(now: Date): Promise<number> {
   let totalExpired = 0
+  let chapaChecks = 0
+  const excludedIds: number[] = []
 
   for (;;) {
-    const expiredCount = await db.transaction(async (tx) => {
-      const expired = await tx.select({ id: orders.id }).from(orders)
-        .where(and(
-          eq(orders.status, 'pending_payment'),
-          lte(orders.expiresAt, now),
-        ))
-        .orderBy(orders.expiresAt, orders.id)
-        .limit(EXPIRY_BATCH_SIZE)
-        .for('update')
+    const overdue = await db.select({ id: orders.id }).from(orders)
+      .where(and(
+        eq(orders.status, 'pending_payment'),
+        lte(orders.expiresAt, now),
+        excludedIds.length > 0 ? notInArray(orders.id, excludedIds) : undefined,
+      ))
+      .orderBy(orders.expiresAt, orders.id)
+      .limit(EXPIRY_BATCH_SIZE)
 
-      if (expired.length === 0) return 0
+    if (overdue.length === 0) return totalExpired
 
-      const orderIds = expired.map((order) => order.id)
-      const lines = await tx.select({
-        orderId: orderItems.orderId,
-        variantId: orderItems.variantId,
-        quantity: orderItems.quantity,
-      }).from(orderItems).where(inArray(orderItems.orderId, orderIds))
+    let batchExpired = 0
 
-      const reservedByVariant = new Map<number, number>()
-      for (const line of lines) {
-        reservedByVariant.set(
-          line.variantId,
-          (reservedByVariant.get(line.variantId) ?? 0) + line.quantity,
-        )
-      }
+    for (const candidate of overdue) {
+      const [payment] = await db.select().from(payments)
+        .where(eq(payments.orderId, candidate.id))
+        .orderBy(desc(payments.id))
+        .limit(1)
+      const reference = payment?.chapaReference ?? payment?.txRef
 
-      const marked = await tx.update(orders)
-        .set({ status: 'expired' })
-        .where(and(
-          inArray(orders.id, orderIds),
-          eq(orders.status, 'pending_payment'),
-          lte(orders.expiresAt, now),
-        ))
-        .returning({ id: orders.id })
-
-      if (marked.length !== orderIds.length) {
-        throw new Error('Order expiry could not be completed atomically. No partial expiry was committed.')
-      }
-
-      for (const [variantId, quantity] of reservedByVariant) {
-        const released = await releaseStock(tx, variantId, quantity)
-        if (!released) {
-          throw new Error(`Could not release the reservation for variant ${variantId} during order expiry.`)
+      if (reference && chapaChecks < MAX_CHAPA_CHECKS_PER_SWEEP) {
+        chapaChecks += 1
+        let verification: ChapaVerification
+        try {
+          verification = await verifyPayment(reference)
+        } catch {
+          // Transient Chapa failure: keep the reservation until the next sweep.
+          console.warn('Could not verify an overdue order with Chapa.', { orderId: candidate.id })
+          excludedIds.push(candidate.id)
+          continue
         }
+
+        const settled = verification.status === 'SUCCESS'
+          ? await settleVerifiedPayment(verification)
+          : { status: verification.status }
+        if (settled.status === 'paid' || settled.status === 'needs_review'
+          || settled.status === 'already_paid' || settled.status === 'already_reviewed') {
+          continue
+        }
+
+        // Payment failed, was cancelled or did not match: cancel the Chapa link (DOC/04).
+        try {
+          await cancelPayment(payment?.txRef ?? reference)
+        } catch {
+          console.warn('Could not cancel an expired Chapa checkout link.', { orderId: candidate.id })
+        }
+      } else if (reference) {
+        // Chapa verification budget for this sweep is used; retry this order next sweep.
+        excludedIds.push(candidate.id)
+        continue
       }
 
-      return marked.length
-    })
+      batchExpired += await expireOrderBatch([candidate.id], now)
+    }
 
-    totalExpired += expiredCount
-    if (expiredCount < EXPIRY_BATCH_SIZE) return totalExpired
+    totalExpired += batchExpired
+    if (overdue.length < EXPIRY_BATCH_SIZE) return totalExpired
+    if (excludedIds.length > 0) return totalExpired
   }
 }
 
-function serializeOrder(
-  order: typeof orders.$inferSelect,
-  items: CheckoutItem[],
-) {
-  return {
-    id: String(order.id),
-    status: order.status,
-    subtotalSantim: order.subtotal,
-    deliveryFeeSantim: order.deliveryFee,
-    totalSantim: order.total,
-    address: order.address,
-    phone: order.phone,
-    expiresAt: order.expiresAt?.toISOString() ?? null,
-    createdAt: order.createdAt.toISOString(),
-    items: items.map((item) => ({
-      variantId: String(item.variantId),
-      quantity: item.quantity,
-      unitPriceSantim: item.unitPriceSantim,
-      productName: item.productName,
-      productSlug: item.productSlug,
-      colour: item.colour,
-      size: item.size,
-    })),
-  }
+async function expireOrderBatch(orderIds: number[], now: Date): Promise<number> {
+  return db.transaction(async (tx) => {
+    const expired = await tx.select({ id: orders.id }).from(orders)
+      .where(and(
+        inArray(orders.id, orderIds),
+        eq(orders.status, 'pending_payment'),
+        lte(orders.expiresAt, now),
+      ))
+      .orderBy(orders.expiresAt, orders.id)
+      .for('update')
+
+    if (expired.length === 0) return 0
+
+    const ids = expired.map((order) => order.id)
+    const lines = await tx.select({
+      orderId: orderItems.orderId,
+      variantId: orderItems.variantId,
+      quantity: orderItems.quantity,
+    }).from(orderItems).where(inArray(orderItems.orderId, ids))
+
+    const reservedByVariant = new Map<number, number>()
+    for (const line of lines) {
+      reservedByVariant.set(
+        line.variantId,
+        (reservedByVariant.get(line.variantId) ?? 0) + line.quantity,
+      )
+    }
+
+    const marked = await tx.update(orders)
+      .set({ status: 'expired' })
+      .where(and(
+        inArray(orders.id, ids),
+        eq(orders.status, 'pending_payment'),
+        lte(orders.expiresAt, now),
+      ))
+      .returning({ id: orders.id })
+
+    if (marked.length !== ids.length) {
+      throw new Error('Order expiry could not be completed atomically. No partial expiry was committed.')
+    }
+
+    for (const [variantId, quantity] of reservedByVariant) {
+      const released = await releaseStock(tx, variantId, quantity)
+      if (!released) {
+        throw new Error(`Could not release the reservation for variant ${variantId} during order expiry.`)
+      }
+    }
+
+    await tx.update(payments)
+      .set({ status: 'failed' })
+      .where(and(inArray(payments.orderId, ids), eq(payments.status, 'pending')))
+
+    return marked.length
+  })
 }
 
 function validationFailure(message: string): CheckoutError {

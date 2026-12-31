@@ -29,6 +29,47 @@ export async function reserveStock(
   return result.length > 0
 }
 
+export async function deductStock(
+  executor: StockExecutor,
+  variantId: number,
+  quantity: number,
+) {
+  // Conditional UPDATE: only deduct once the reservation is actually paid.
+  const result = await executor
+    .update(variants)
+    .set({
+      stock: sql`${variants.stock} - ${quantity}`,
+      reserved: sql`${variants.reserved} - ${quantity}`,
+    })
+    .where(and(
+      eq(variants.id, variantId),
+      sql`${variants.reserved} >= ${quantity}`,
+      sql`${variants.stock} >= ${quantity}`,
+    ))
+    .returning({ id: variants.id })
+
+  return result.length > 0
+}
+
+export async function deductAvailableStock(
+  executor: StockExecutor,
+  variantId: number,
+  quantity: number,
+) {
+  // For admin-approved late payments: the reservation was already released,
+  // so deduct from physical stock only if enough pairs remain.
+  const result = await executor
+    .update(variants)
+    .set({ stock: sql`${variants.stock} - ${quantity}` })
+    .where(and(
+      eq(variants.id, variantId),
+      sql`${variants.stock} >= ${quantity}`,
+    ))
+    .returning({ id: variants.id })
+
+  return result.length > 0
+}
+
 export async function releaseStock(
   executor: StockExecutor,
   variantId: number,

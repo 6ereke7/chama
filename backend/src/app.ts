@@ -15,7 +15,7 @@ export function createApp() {
   app.use('/api/*', cors({
     origin: new URL(env.APP_URL).origin,
     allowMethods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Chapa-Signature'],
     credentials: true,
     maxAge: 600,
   }))
