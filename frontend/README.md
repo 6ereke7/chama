@@ -13,6 +13,6 @@ frontend routes wait until the server session check completes.
 Install dependencies and run the app:
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
