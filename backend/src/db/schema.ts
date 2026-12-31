@@ -97,10 +97,22 @@ export const payments = pgTable('payments', {
   id: serial('id').primaryKey(),
   orderId: integer('order_id').notNull().references(() => orders.id),
   txRef: varchar('tx_ref', { length: 255 }).notNull().unique(),
+  chapaReference: varchar('chapa_reference', { length: 255 }),
+  idempotencyKey: varchar('idempotency_key', { length: 255 }).unique(),
+  checkoutUrl: text('checkout_url'),
+  currency: varchar('currency', { length: 8 }).notNull().default('ETB'),
+  chapaExpiresAt: timestamp('chapa_expires_at'),
   amount: integer('amount').notNull(), // santim
   status: varchar('status', { length: 32 }).notNull(),
   verifiedAt: timestamp('verified_at'),
+  createdAt: timestamp('created_at').notNull().defaultNow(),
 }, (table) => [
   check('payments_amount_nonnegative', sql`${table.amount} >= 0`),
   check('payments_status_valid', sql`${table.status} IN ('pending', 'verified', 'failed')`),
 ])
+
+export const webhookDeliveries = pgTable('webhook_deliveries', {
+  id: serial('id').primaryKey(),
+  bodyHash: varchar('body_hash', { length: 64 }).notNull().unique(),
+  receivedAt: timestamp('received_at').notNull().defaultNow(),
+})

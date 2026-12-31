@@ -20,8 +20,12 @@ const environmentSchema = z.object({
   ),
   BETTER_AUTH_SECRET: z.string().trim().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
   BETTER_AUTH_URL: httpUrl.default('http://localhost:3000'),
+  CHAPA_API_BASE_URL: httpUrl.default('https://api.chapa.global/v2'),
   CHAPA_SECRET_KEY: z.string().default(''),
   CHAPA_WEBHOOK_SECRET: z.string().default(''),
+  CHAPA_WEBHOOK_AUTH_TYPE: z.enum(['signature', 'basic']).default('signature'),
+  CHAPA_WEBHOOK_USERNAME: z.string().default(''),
+  CHAPA_WEBHOOK_PASSWORD: z.string().default(''),
   APP_URL: httpUrl.default('http://localhost:5173'),
 })
 
