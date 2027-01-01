@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { getAdminOrders, setAdminOrderStatus, type AdminOrder } from '../../api/admin'
+import { getAdminServerOrders, updateAdminServerOrderStatus, type ServerOrder } from '../../api/orders'
 import { AdminNavigation } from '../../components/admin/AdminNavigation'
 import { Button } from '../../components/Button'
 import { PageState } from '../../components/PageState'
@@ -23,7 +23,7 @@ const label = (status: OrderStatus) => status.replaceAll('_', ' ')
 const dateTime = new Intl.DateTimeFormat('en-ET', { dateStyle: 'medium', timeStyle: 'short' })
 
 export function AdminOrdersPage() {
-  const [orders, setOrders] = useState<AdminOrder[] | null>(null)
+  const [orders, setOrders] = useState<ServerOrder[] | null>(null)
   const [params, setParams] = useSearchParams()
   const [busyId, setBusyId] = useState('')
   const [error, setError] = useState('')
@@ -32,20 +32,20 @@ export function AdminOrdersPage() {
 
   useEffect(() => {
     let cancelled = false
-    getAdminOrders()
+    getAdminServerOrders()
       .then((result) => { if (!cancelled) setOrders(result) })
       .catch((failure: unknown) => { if (!cancelled) setError(requestError(failure)) })
     return () => { cancelled = true }
   }, [])
 
-  async function move(order: AdminOrder, status: OrderStatus) {
+  async function move(order: ServerOrder['order'], status: OrderStatus) {
     if (status === 'expired' && !window.confirm(`Expire order #${order.id}? This releases its stock and cannot be undone.`)) return
     setBusyId(order.id)
     setError('')
     setMessage('')
     try {
-      const updated = await setAdminOrderStatus(order.id, status)
-      setOrders((current) => current?.map((item) => item.id === updated.id ? updated : item) ?? null)
+      const updated = await updateAdminServerOrderStatus(order.id, status)
+      setOrders((current) => current?.map((item) => item.order.id === updated.order.id ? updated : item) ?? null)
       setMessage(`Order #${order.id} moved to ${label(status)}.`)
     } catch (failure) {
       setError(requestError(failure))
@@ -54,7 +54,7 @@ export function AdminOrdersPage() {
     }
   }
 
-  const visible = orders?.filter((order) => !filter || order.status === filter) ?? []
+  const visible = orders?.filter((entry) => !filter || entry.order.status === filter) ?? []
 
   return (
     <div className={styles.page}>
@@ -79,26 +79,32 @@ export function AdminOrdersPage() {
       {!orders && !error ? <PageState kind="loading" title="Loading orders" message="One moment." /> : null}
       {orders && visible.length === 0 ? <div className={styles.empty}>No orders to show.</div> : null}
       <section className={styles.section} aria-label="Orders">
-        {visible.map((order) => (
+        {visible.map(({ order, orderLines, payment }) => (
           <article className={styles.orderCard} key={order.id}>
             <header className={styles.orderHeader}>
               <div>
                 <h3>Order #{order.id}</h3>
-                <p>{dateTime.format(new Date(order.createdAt))}</p>
+                <p>Customer {order.userId} · {dateTime.format(new Date(order.createdAt))}</p>
               </div>
               <StatusBadge status={order.status} />
             </header>
             <div className={styles.orderItems}>
-              {order.items.map((item) => (
-                <p key={item.variantId}>{item.productName} · {item.colour}, EU {item.size} × {item.quantity} · {formatPrice(item.unitPriceSantim * item.quantity)}</p>
+              {orderLines.map((item) => (
+                <p key={item.id}>{item.productName} · {item.colour}, EU {item.size} × {item.quantity} · {formatPrice(item.unitPriceSantim * item.quantity)}</p>
               ))}
             </div>
             <div className={styles.orderInfo}>
               <p><span>Deliver to</span> {[order.address.line1, order.address.city, order.address.region].filter(Boolean).join(', ')}</p>
               <p><span>Phone</span> {order.phone}</p>
               <p><span>Total</span> <strong>{formatPrice(order.totalSantim)}</strong></p>
-              <p><span>Payment</span> {order.payment?.status ?? 'not recorded'}</p>
+              <p><span>Payment</span> {payment?.status ?? 'not recorded'}</p>
             </div>
+            {order.expiresAt && order.status === 'pending_payment'
+              ? <p className={styles.stockHint}>Payment hold ends {dateTime.format(new Date(order.expiresAt))}.</p>
+              : null}
+            {order.status === 'needs_review'
+              ? <p className={styles.stockHint}>Chapa confirmed this payment after the stock hold ended. Verify before choosing a status.</p>
+              : null}
             <div className={styles.orderControls}>
               {(nextStatuses[order.status] ?? []).map((status) => (
                 <Button disabled={busyId === order.id} key={status} onClick={() => void move(order, status)} type="button" variant={status === 'expired' ? 'secondary' : 'primary'}>

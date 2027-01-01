@@ -13,7 +13,7 @@ import { AdminProductEditPage } from './pages/admin/AdminProductEditPage'
 import { AdminProductsPage } from './pages/admin/AdminProductsPage'
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage'
 import { CheckoutPage } from './pages/CheckoutPage'
-import { PaymentSimulationPage } from './pages/PaymentSimulationPage'
+import { PaymentReturnPage } from './pages/PaymentReturnPage'
 import { OrdersPage } from './pages/OrdersPage'
 import { RequireRole } from './components/RequireRole'
 import styles from './App.module.css'
@@ -39,7 +39,7 @@ function App() {
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<RequireRole allowedRoles={['customer', 'admin']}><CheckoutPage /></RequireRole>} />
           <Route path="/orders" element={<RequireRole allowedRoles={['customer', 'admin']}><OrdersPage /></RequireRole>} />
-          <Route path="/orders/:orderId/payment" element={<RequireRole allowedRoles={['customer', 'admin']}><PaymentSimulationPage /></RequireRole>} />
+          <Route path="/orders/:orderId/payment" element={<RequireRole allowedRoles={['customer', 'admin']}><PaymentReturnPage /></RequireRole>} />
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/sign-up" element={<SignUpPage />} />
           <Route path="/account" element={<RequireRole allowedRoles={['customer', 'admin']}><AccountPage /></RequireRole>} />
