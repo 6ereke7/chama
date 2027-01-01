@@ -208,16 +208,8 @@ export async function updateProduct(id: number, input: UpdateProductInput) {
       } satisfies ServiceError
     }
 
-    const [images, productVariants] = await Promise.all([
-      db.select().from(productImages).where(eq(productImages.productId, id))
-        .orderBy(asc(productImages.position), asc(productImages.id)),
-      db.select().from(variants).where(and(
-        eq(variants.productId, id),
-        eq(variants.active, true),
-        sql`${variants.stock} > ${variants.reserved}`,
-      )).orderBy(asc(variants.size), asc(variants.colour)),
-    ])
-    return { product: serializeProduct(updated, images, productVariants) }
+    const [serialized] = await loadProducts([updated], true)
+    return { product: serialized! }
   } catch (error) {
     if (isUniqueViolation(error)) {
       return {

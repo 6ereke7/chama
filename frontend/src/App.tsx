@@ -8,7 +8,8 @@ import { CartPage } from './pages/cart/CartPage'
 import { SignInPage } from './pages/auth/SignInPage'
 import { SignUpPage } from './pages/auth/SignUpPage'
 import { AccountPage } from './pages/AccountPage'
-import { AdminDemoPage } from './pages/admin/AdminDemoPage'
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage'
+import { AdminProductEditPage } from './pages/admin/AdminProductEditPage'
 import { AdminProductsPage } from './pages/admin/AdminProductsPage'
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage'
 import { CheckoutPage } from './pages/CheckoutPage'
@@ -42,8 +43,10 @@ function App() {
           <Route path="/sign-in" element={<SignInPage />} />
           <Route path="/sign-up" element={<SignUpPage />} />
           <Route path="/account" element={<RequireRole allowedRoles={['customer', 'admin']}><AccountPage /></RequireRole>} />
-          <Route path="/admin" element={<RequireRole allowedRoles={['admin']}><AdminDemoPage /></RequireRole>} />
+          <Route path="/admin" element={<RequireRole allowedRoles={['admin']}><AdminDashboardPage /></RequireRole>} />
           <Route path="/admin/products" element={<RequireRole allowedRoles={['admin']}><AdminProductsPage /></RequireRole>} />
+          <Route path="/admin/products/new" element={<RequireRole allowedRoles={['admin']}><AdminProductEditPage /></RequireRole>} />
+          <Route path="/admin/products/:productId" element={<RequireRole allowedRoles={['admin']}><AdminProductEditPage /></RequireRole>} />
           <Route path="/admin/orders" element={<RequireRole allowedRoles={['admin']}><AdminOrdersPage /></RequireRole>} />
           <Route path="*" element={<NotFound />} />
         </Routes>

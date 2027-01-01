@@ -24,7 +24,8 @@
 
 @media (max-width: 480px) {
   .inner { min-height: 64px; }
-  .brand img { width: 150px; }
+  .brand img { width: 136px; }
+  .nav > a[href="/"] { display: none; } /* the logo already links home */
   .nav { gap: 0; }
   .link { padding-inline: var(--space-2); }
 }
