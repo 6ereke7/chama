@@ -21,6 +21,7 @@ export const products = pgTable('products', {
   slug: varchar('slug', { length: 255 }).notNull().unique(),
   description: text('description'),
   price: integer('price').notNull(), // santim (1 ETB = 100 santim)
+  category: varchar('category', { length: 32 }).notNull().default('sneakers'), // sneakers | boots | sandals
   active: boolean('active').notNull().default(true),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 }, (table) => [

@@ -2,7 +2,13 @@ import axios from 'axios'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { LuChevronLeft } from 'react-icons/lu'
-import { getProduct, type CatalogProduct } from '../api/products'
+import { getProduct, getProducts, type CatalogProduct } from '../api/products'
+import { useOpenBag } from '../components/cart/drawerStore'
+import { Motif } from '../components/brand/Tibeb'
+import { ProductCard } from '../components/products/ProductCard'
+import { ProductImage } from '../components/products/ProductImage'
+import { swatchColour } from '../lib/colours'
+import { stories } from '../lib/stories'
 import { Button } from '../components/Button'
 import { PageState } from '../components/PageState'
 import { useAuth } from '../hooks/useAuth'
@@ -47,6 +53,9 @@ export function ProductPage() {
   const [selectedSize, setSelectedSize] = useState<number | null>(null)
   const [cartMessage, setCartMessage] = useState('')
   const [isAdding, setIsAdding] = useState(false)
+  const openBag = useOpenBag()
+  const [shownImage, setShownImage] = useState('')
+  const [related, setRelated] = useState<CatalogProduct[]>([])
   const requestKey = `${slug ?? ''}:${retry}`
 
   useEffect(() => {
@@ -67,6 +76,18 @@ export function ProductPage() {
       current = false
     }
   }, [slug, requestKey, syncProduct])
+
+  const category = loadState?.status === 'success' ? loadState.product.category : null
+
+  useEffect(() => {
+    if (!category) return
+    let current = true
+    // suggestions are optional, so a failure just leaves the section out
+    getProducts().then((all) => {
+      if (current) setRelated([...all.filter((item) => item.category === category), ...all.filter((item) => item.category !== category)])
+    }).catch(() => {})
+    return () => { current = false }
+  }, [category])
 
   const product = loadState?.key === requestKey && loadState.status === 'success'
     ? loadState.product
@@ -99,16 +120,14 @@ export function ProductPage() {
   ].filter(Boolean))]
   const colour = selectedColour && productColours.includes(selectedColour)
     ? selectedColour
-    : productColours[0]
+    // open on the colour of the main image
+    : [...product.images].sort((x, y) => x.position - y.position)[0]?.colour || productColours[0]
   const colourVariants = product.variants.filter((variant) => variant.colour === colour)
   const sizes = [...new Set(product.variants.map((variant) => variant.size))].sort((a, b) => a - b)
-  const colourImages = product.images
-    .filter((image) => image.colour === colour)
-    .slice()
-    .sort((a, b) => a.position - b.position)
-  const images = colourImages.length > 0
-    ? colourImages
-    : product.images.slice().sort((a, b) => a.position - b.position)
+  const images = product.images.slice().sort((a, b) => a.position - b.position)
+  const mainImage = images.find((image) => image.id === shownImage && image.colour === colour)
+    ?? images.find((image) => image.colour === colour)
+    ?? images[0]
   const selectedVariant = colourVariants.find((variant) => variant.size === selectedSize)
   const available = selectedVariant ? availableStock(product, selectedVariant.id) : 0
   const quantityInBag = selectedVariant
@@ -119,6 +138,7 @@ export function ProductPage() {
   function chooseColour(nextColour: string) {
     setSelectedColour(nextColour)
     setSelectedSize(null)
+    setShownImage('')
     setCartMessage('')
   }
 
@@ -128,6 +148,7 @@ export function ProductPage() {
     const message = await addItem(selectedVariant.id, user)
     setIsAdding(false)
     setCartMessage(message ?? 'Added to your bag.')
+    if (!message) openBag()
   }
 
   return (
@@ -139,19 +160,19 @@ export function ProductPage() {
 
       <div className={styles.product}>
         <div className={styles.gallery}>
-          {images.length > 0 ? images.map((image, index) => (
-            <figure className={styles.imageFrame} key={image.id}>
-              <img
-                src={image.url}
-                alt={image.alt}
-                width="640"
-                height="640"
-                loading={index === 0 ? 'eager' : 'lazy'}
-              />
-            </figure>
-          )) : (
-            <div className={styles.imagePlaceholder}>Product images unavailable</div>
-          )}
+          <figure className={styles.imageFrame}>
+            <ProductImage src={mainImage?.url} alt={mainImage?.alt ?? product.name} width="640" height="640" />
+          </figure>
+          {images.length > 1 ? (
+            <div className={styles.thumbs}>
+              {images.map((image) => (
+                <button aria-label={`Show ${image.alt || image.colour}`} aria-pressed={image.id === mainImage?.id} key={image.id} type="button"
+                  onClick={() => { if (image.colour && image.colour !== colour) chooseColour(image.colour); setShownImage(image.id) }}>
+                  <ProductImage src={image.url} alt="" loading="lazy" />
+                </button>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         <section className={styles.details} aria-labelledby="product-title">
@@ -159,6 +180,13 @@ export function ProductPage() {
           <h1 className={styles.title} id="product-title">{product.name}</h1>
           <p className={styles.price}>{formatPrice(product.priceSantim)}</p>
           <p className={styles.description}>{product.description}</p>
+
+          {stories[product.slug] ? (
+            <div className={styles.story}>
+              <Motif />
+              <p>{stories[product.slug]}</p>
+            </div>
+          ) : null}
 
           {product.variants.length === 0 ? <p className={styles.availability}>No sizes are currently available.</p> : null}
           {productColours.length > 0 ? (
@@ -174,7 +202,7 @@ export function ProductPage() {
                     onClick={() => chooseColour(item)}
                     type="button"
                   >
-                    <span className={`${styles.swatch} ${styles[`swatch${item.replace(/\s/g, '')}`]}`} />
+                    <span className={styles.swatch} style={{ background: swatchColour(item) }} />
                   </button>
                 ))}
               </div>
@@ -206,6 +234,19 @@ export function ProductPage() {
             </fieldset>
           ) : null}
 
+          <details className={styles.guide}>
+            <summary>Size guide</summary>
+            <p>Measure your foot from heel to longest toe. These lengths are approximate.</p>
+            <table>
+              <thead><tr><th scope="col">EU size</th><th scope="col">Foot length</th></tr></thead>
+              <tbody>
+                {[23, 23.5, 24, 25, 25.5, 26, 27, 27.5, 28, 29].map((cm, index) => (
+                  <tr key={cm}><td>{36 + index}</td><td>{cm} cm</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
+
           {product.variants.length > 0 ? (
             <>
               <p className={styles.availability} aria-live="polite">
@@ -226,12 +267,23 @@ export function ProductPage() {
             </>
           ) : null}
           <p className={styles.cartNote}>
-            {user
-              ? 'Your bag is synced to your account. Checkout reserves stock; online payment is not available yet.'
-              : 'Your bag is saved on this device until you sign in. Checkout reserves stock; online payment is not available yet.'}
+            {user ? 'Your bag is saved to your account.' : 'Your bag is saved on this device until you sign in.'}
+            {' '}Pay securely with Chapa. Stock is held for 15 minutes at checkout.
           </p>
         </section>
       </div>
+
+      {related.length > 1 ? (
+        <section aria-labelledby="related-title">
+          <Motif />
+          <h2 id="related-title">You may also like</h2>
+          <div className={styles.related}>
+            {related.filter((item) => item.id !== product.id).slice(0, 4).map((item) => (
+              <ProductCard colours={[...new Set(item.variants.map((variant) => variant.colour))]} key={item.id} product={item} />
+            ))}
+          </div>
+        </section>
+      ) : null}
     </div>
   )
 }

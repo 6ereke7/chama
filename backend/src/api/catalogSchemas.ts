@@ -7,12 +7,15 @@ export const productImageInput = z.object({
   position: z.number().int().min(0).max(2_147_483_647).default(0),
 })
 
+const category = z.enum(['sneakers', 'boots', 'sandals'])
+
 export const createProductInput = z.object({
   name: z.string().trim().min(1).max(255),
   slug: z.string().trim().min(1).max(255).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   description: z.string().trim().max(10_000).nullable().optional(),
   priceSantim: z.number().int().positive().max(2_147_483_647),
   active: z.boolean().default(true),
+  category: category.default('sneakers'),
   images: z.array(productImageInput).max(20).default([]),
 })
 
@@ -20,7 +23,7 @@ export const updateProductInput = createProductInput
   .omit({ images: true })
   .partial()
   // no default here: omitting `active` must not republish a hidden product
-  .extend({ active: z.boolean().optional(), images: z.array(productImageInput).max(20).optional() })
+  .extend({ active: z.boolean().optional(), category: category.optional(), images: z.array(productImageInput).max(20).optional() })
   .refine((value) => Object.keys(value).length > 0, 'Provide at least one product field to update.')
 
 const variantFields = {

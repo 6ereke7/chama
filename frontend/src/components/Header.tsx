@@ -4,10 +4,12 @@ import { Button } from "../components/Button";
 import { LuLogOut, LuShoppingBag, LuUser } from "react-icons/lu";
 import { useAuth } from "../hooks/useAuth";
 import { useCart } from "../hooks/useCart";
+import { useOpenBag } from "./cart/drawerStore";
 import styles from "./Header.module.css";
 
 export function Header() {
   const navigate = useNavigate();
+  const openBag = useOpenBag();
   const { user, signOut } = useAuth();
   const [signOutError, setSignOutError] = useState("");
   const [signingOut, setSigningOut] = useState(false);
@@ -27,10 +29,10 @@ export function Header() {
           <Link className={styles.link} to="/">
             Shop
           </Link>
-          <Link className={styles.link} to="/cart">
+          <button className={`${styles.link} ${styles.bag}`} onClick={openBag} type="button">
             <LuShoppingBag size={24} aria-hidden="true" />
-            <span>Cart{cartCount > 0 ? ` (${cartCount})` : ""}</span>
-          </Link>
+            <span>Bag{cartCount > 0 ? ` (${cartCount})` : ""}</span>
+          </button>
           {user ? (
             <>
               <Link

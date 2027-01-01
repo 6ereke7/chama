@@ -1,0 +1,6 @@
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; max-width: 520px; margin: 0 auto; padding: 0; list-style: none; color: var(--color-text-muted); font-size: var(--text-sm); }
+.steps li { display: grid; justify-items: center; gap: var(--space-2); padding-top: var(--space-3); border-top: 3px solid var(--color-border); }
+.steps span { width: 28px; height: 28px; display: grid; place-items: center; border: 1px solid var(--color-control-border); transform: rotate(45deg); }
+.steps .reached { border-top-color: var(--color-accent); color: var(--color-text); }
+.steps .reached span { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-on-accent); }
+.steps b { transform: rotate(-45deg); font-weight: 600; }

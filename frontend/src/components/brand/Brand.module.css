@@ -1,0 +1,12 @@
+.band { display: block; width: 100%; height: 32px; }
+.ground { fill: var(--color-surface); }
+.red { fill: var(--color-accent); }
+.gold { fill: var(--color-tibeb-gold); }
+.green { fill: var(--color-tibeb-green); }
+.greenLine { stroke: var(--color-tibeb-green); stroke-width: 3; fill: none; }
+.goldLine { stroke: var(--color-tibeb-gold); stroke-width: 2; fill: none; }
+.motif { display: block; width: 64px; height: 16px; }
+.jebena { width: 120px; height: 100px; }
+.pot { fill: var(--color-text); }
+.handle { stroke: var(--color-text); stroke-width: 5; stroke-linecap: round; fill: none; }
+.steam { stroke: var(--color-control-border); stroke-width: 2; stroke-linecap: round; fill: none; }

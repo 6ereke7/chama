@@ -1,5 +1,6 @@
-import { Routes, Route } from 'react-router'
+import { Routes, Route, useLocation } from 'react-router'
 import { Header } from './components/Header'
+import { CartDrawerProvider } from './components/cart/CartDrawer'
 import { Footer } from './components/Footer'
 import { PageState } from './components/PageState'
 import { CatalogPage } from './pages/CatalogPage'
@@ -29,10 +30,13 @@ function NotFound() {
 }
 
 function App() {
+  const { pathname } = useLocation()
   return (
+    <CartDrawerProvider>
     <div className={styles.app}>
       <Header />
       <main className={styles.main}>
+        <div className={styles.fade} key={pathname.split('/')[1]}>
         <Routes>
           <Route path="/" element={<CatalogPage />} />
           <Route path="/products/:slug" element={<ProductPage />} />
@@ -50,9 +54,11 @@ function App() {
           <Route path="/admin/orders" element={<RequireRole allowedRoles={['admin']}><AdminOrdersPage /></RequireRole>} />
           <Route path="*" element={<NotFound />} />
         </Routes>
+        </div>
       </main>
       <Footer />
     </div>
+    </CartDrawerProvider>
   )
 }
 

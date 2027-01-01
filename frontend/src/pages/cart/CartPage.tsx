@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { CartItemRow } from '../../components/cart/CartItemRow'
-import { PageState } from '../../components/PageState'
+import { Jebena } from '../../components/brand/Tibeb'
+import { Steps } from '../../components/cart/Steps'
 import { useAuth } from '../../hooks/useAuth'
 import { useCart } from '../../hooks/useCart'
 import { useCatalog } from '../../hooks/useCatalog'
@@ -53,10 +54,9 @@ export function CartPage() {
             ) : null}
           </div>
         ) : null}
-        <PageState
-          title="Your bag is waiting"
-          message="There is nothing in your bag yet. Find a pair that feels like you."
-        />
+        <Jebena />
+        <h1>Your bag is waiting</h1>
+        <p>Have a buna, then find a pair that feels like you.</p>
         <Link className={styles.shopLink} to="/">Browse shoes</Link>
       </div>
     )
@@ -69,6 +69,7 @@ export function CartPage() {
 
   return (
     <div className={styles.page}>
+      <Steps current={1} />
       <header className={styles.heading}>
         <div>
           <p className={styles.eyebrow}>Your picks</p>
@@ -129,7 +130,7 @@ export function CartPage() {
           >
             Continue to checkout
           </Link>}
-          {!user ? <p className={styles.signInPrompt}>Have an account? <Link to="/sign-in">Sign in</Link> to keep your cart synced.</p> : null}
+          {!user ? <p className={styles.signInPrompt}>Have an account? <Link to="/sign-in">Sign in</Link> to keep your bag synced.</p> : null}
         </aside>
       </div>
     </div>

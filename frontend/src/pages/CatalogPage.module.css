@@ -1,10 +1,24 @@
 .page { display: grid; gap: var(--space-6); }
-.heading {
-  display: flex;
-  align-items: end;
-  justify-content: space-between;
-  gap: var(--space-4);
-  padding: var(--space-4) 0;
+.heading { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-4); scroll-margin-top: var(--space-4); }
+.heading h2 { margin: 0; font-size: var(--text-2xl); }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: var(--space-8); }
+.heroImage { aspect-ratio: 4 / 3; overflow: hidden; border-radius: var(--radius); }
+.heroImage img { width: 100%; height: 100%; object-fit: cover; }
+.shopNow { min-height: 48px; display: inline-flex; align-items: center; margin-top: var(--space-6); padding: 0 var(--space-8); border-radius: var(--radius); background: var(--color-accent); color: var(--color-on-accent); font-weight: 600; text-decoration: none; }
+.shopNow:hover { background: var(--color-accent-hover); }
+.collections { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); }
+.tile { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: var(--space-3); padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); color: var(--color-text); text-align: left; cursor: pointer; }
+.tile:hover, .tile[aria-pressed="true"] { border-color: var(--color-accent); }
+.tile[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--color-accent); }
+.tile img, .tile > span:first-child { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius); }
+.tile span { font: 600 var(--text-lg)/1.2 var(--font-heading); }
+.tile small { display: block; color: var(--color-text-muted); font: var(--text-sm) var(--font-body); }
+@media (max-width: 760px) {
+  .hero { grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .heroImage { order: -1; }
+  .tile { grid-template-columns: minmax(0, 1fr); text-align: center; }
+  .tile img { width: 100%; height: auto; aspect-ratio: 1; }
+  .tile span { font-size: var(--text-sm); }
 }
 .eyebrow {
   margin: 0 0 var(--space-2);
@@ -87,7 +101,6 @@
   .grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-6); }
 }
 @media (max-width: 760px) {
-  .heading { align-items: start; flex-direction: column; gap: var(--space-2); }
   .filters {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: end;

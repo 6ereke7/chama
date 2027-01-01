@@ -27,3 +27,5 @@
 @media (max-width: 480px) {
   .heading { align-items: start; flex-direction: column; }
 }
+.empty { text-align: center; padding: var(--space-8) 0; }
+.empty h1, .empty p { margin: 0; }

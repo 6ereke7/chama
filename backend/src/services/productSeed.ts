@@ -7,6 +7,7 @@ export type ProductSeed = {
   slug: string
   description: string
   priceSantim: number
+  category: string
   images: {
     url: string
     alt: string
@@ -28,6 +29,7 @@ export async function seedProducts(productSeeds: ProductSeed[]) {
         slug: productSeed.slug,
         description: productSeed.description,
         price: productSeed.priceSantim,
+        category: productSeed.category,
         active: true,
       }).onConflictDoUpdate({
         target: products.slug,
@@ -35,6 +37,7 @@ export async function seedProducts(productSeeds: ProductSeed[]) {
           name: productSeed.name,
           description: productSeed.description,
           price: productSeed.priceSantim,
+          category: productSeed.category,
           active: true,
         },
       }).returning({ id: products.id })

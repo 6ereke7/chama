@@ -1,3 +1,4 @@
+import { Motif } from './brand/Tibeb'
 import styles from './PageState.module.css'
 
 interface PageStateProps {
@@ -17,6 +18,7 @@ export function PageState({ title, message, kind = 'empty' }: PageStateProps) {
         </div>
       ) : null}
       <div className={kind === 'loading' ? styles.loadingText : undefined}>
+        <Motif className={`${styles.motif} ${kind === 'loading' ? styles.pulse : ''}`} />
         <h2 className={styles.title}>{title}</h2>
         <p>{message}</p>
       </div>

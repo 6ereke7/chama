@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router'
 import { createCheckoutOrder, startOrderPayment, type ServerOrder } from '../api/checkout'
+import { Steps } from '../components/cart/Steps'
 import { Button } from '../components/Button'
 import { TextField } from '../components/TextField'
 import { useAuth } from '../hooks/useAuth'
@@ -68,6 +69,7 @@ export function CheckoutPage() {
     const order = createdOrder.order
     return (
       <section className={styles.confirmation} aria-labelledby="order-created-title">
+        <Steps current={3} />
         <p className={styles.eyebrow}>Reservation created</p>
         <h1 id="order-created-title">Your order is reserved</h1>
         <p>Order reference <strong>{order.id}</strong></p>
@@ -141,6 +143,7 @@ export function CheckoutPage() {
 
   return (
     <div className={styles.page}>
+      <Steps current={2} />
       <header className={styles.heading}>
         <p className={styles.eyebrow}>Almost yours</p>
         <h1>Delivery details</h1>

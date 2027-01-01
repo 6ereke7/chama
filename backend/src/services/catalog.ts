@@ -17,6 +17,7 @@ type ProductFilters = {
 }
 
 type CreateProductInput = {
+  category: string
   name: string
   slug: string
   description?: string | null
@@ -54,6 +55,7 @@ function serializeProduct(
     slug: product.slug,
     description: product.description,
     priceSantim: product.price,
+    category: product.category,
     active: product.active,
     images: images.map((image) => ({
       id: String(image.id),
@@ -161,6 +163,7 @@ export async function createProduct(input: CreateProductInput) {
         description: input.description ?? null,
         price: input.priceSantim,
         active: input.active,
+        category: input.category,
       }).returning()
       if (!created) throw new Error('Product insert did not return a row.')
 
@@ -189,6 +192,7 @@ export async function updateProduct(id: number, input: UpdateProductInput) {
       if (input.description !== undefined) productChanges.description = input.description
       if (input.priceSantim !== undefined) productChanges.price = input.priceSantim
       if (input.active !== undefined) productChanges.active = input.active
+      if (input.category !== undefined) productChanges.category = input.category
 
       const [product] = Object.keys(productChanges).length > 0
         ? await tx.update(products).set(productChanges).where(eq(products.id, id)).returning()

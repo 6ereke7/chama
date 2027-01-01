@@ -29,3 +29,4 @@
   .nav { gap: 0; }
   .link { padding-inline: var(--space-2); }
 }
+.bag { border: 0; background: transparent; font: inherit; cursor: pointer; }

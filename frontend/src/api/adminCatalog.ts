@@ -1,5 +1,5 @@
 import { apiClient } from './client'
-import { parseCatalogProduct, type CatalogProduct } from './products'
+import { parseCatalogProduct, type CatalogProduct, type Category } from './products'
 import type { Product, Variant } from '../types/domain'
 
 export interface ProductImageInput {
@@ -10,10 +10,12 @@ export interface ProductImageInput {
 }
 
 export type CreateProductInput = Omit<Product, 'id'> & {
+  category: Category
   images: ProductImageInput[]
 }
 
 export type UpdateProductInput = Partial<Omit<Product, 'id'>> & {
+  category?: Category
   images?: ProductImageInput[]
 }
 

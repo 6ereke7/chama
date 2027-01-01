@@ -141,6 +141,7 @@ async function seed() {
     slug: product.slug,
     description: `${capitalize(product.shoe)} with ${product.upper} upper and ${product.sole} sole.`,
     priceSantim: product.priceEtb * 100,
+    category: categoryFor(product.shoe),
     images: product.images.map((image, position) => ({
       url: `/api/uploads/products/${image.filename}`,
       alt: `${product.name} ${product.shoe} in ${image.colour}`,
@@ -159,6 +160,12 @@ async function seed() {
   console.info(
     `Seeded ${seedProducts.length} products, ${seedProducts.length * 2} product images, and ${variantCount} size variants.`,
   )
+}
+
+function categoryFor(shoe: string) {
+  if (shoe.includes('boot')) return 'boots'
+  if (shoe.includes('sandal') || shoe.includes('loafer')) return 'sandals'
+  return 'sneakers'
 }
 
 function capitalize(value: string) {

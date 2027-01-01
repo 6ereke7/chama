@@ -4,7 +4,7 @@ import {
   createAdminProduct, createAdminVariant, getAdminProducts, updateAdminProduct, updateAdminVariant,
 } from '../../api/adminCatalog'
 import { uploadProductImage } from '../../api/admin'
-import type { CatalogProduct } from '../../api/products'
+import type { CatalogProduct, Category } from '../../api/products'
 import { AdminNavigation } from '../../components/admin/AdminNavigation'
 import { Button } from '../../components/Button'
 import { PageState } from '../../components/PageState'
@@ -67,6 +67,7 @@ function Details({ product, onSaved }: { product: CatalogProduct | null; onSaved
   const [slug, setSlug] = useState(product?.slug ?? '')
   const [price, setPrice] = useState(product ? String(product.priceSantim / 100) : '')
   const [description, setDescription] = useState(product?.description ?? '')
+  const [category, setCategory] = useState<Category>(product?.category ?? 'sneakers')
   const [images, setImages] = useState<ImageDraft[]>(
     () => product?.images.map(({ url, alt, colour }) => ({ url, alt, colour: colour ?? '' })) ?? [],
   )
@@ -102,6 +103,7 @@ function Details({ product, onSaved }: { product: CatalogProduct | null; onSaved
       slug: slugify(slug),
       description: description.trim(),
       priceSantim,
+      category,
       images: images.map((image, position) => ({ url: image.url, alt: image.alt.trim(), colour: image.colour.trim() || null, position })),
     }
     setBusy(true)
@@ -143,6 +145,11 @@ function Details({ product, onSaved }: { product: CatalogProduct | null; onSaved
         <TextField label="Name" name="name" required value={name} onChange={(event) => { setName(event.target.value); if (!product) setSlug(slugify(event.target.value)) }} />
         <TextField label="URL slug" name="slug" required value={slug} onChange={(event) => setSlug(event.target.value)} />
         <TextField label="Price (ETB)" name="price" required min="0.01" step="0.01" type="number" value={price} onChange={(event) => setPrice(event.target.value)} />
+        <label><span>Collection</span>
+          <select value={category} onChange={(event) => setCategory(event.target.value as Category)}>
+            <option value="sneakers">Sneakers</option><option value="boots">Boots</option><option value="sandals">Sandals and loafers</option>
+          </select>
+        </label>
         <label className={styles.wide}><span>Description</span><textarea required value={description} onChange={(event) => setDescription(event.target.value)} /></label>
       </div>
 

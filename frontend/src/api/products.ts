@@ -1,7 +1,10 @@
 import { apiClient } from './client'
 import type { Product, ProductImage, Variant } from '../types/domain'
 
+export type Category = 'sneakers' | 'boots' | 'sandals'
+
 export interface CatalogProduct extends Product {
+  category: Category
   images: ProductImage[]
   variants: Variant[]
 }
@@ -75,6 +78,7 @@ export function parseCatalogProduct(value: unknown): CatalogProduct {
     slug: value.slug,
     description: value.description ?? '',
     priceSantim: value.priceSantim,
+    category: value.category === 'boots' || value.category === 'sandals' ? value.category : 'sneakers',
     active: value.active,
     images,
     variants,

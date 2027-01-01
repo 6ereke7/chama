@@ -1,15 +1,16 @@
 import { Link } from 'react-router'
 import { LuTrash2 } from 'react-icons/lu'
 import { Button } from '../Button'
+import { ProductImage } from '../products/ProductImage'
 import { formatPrice } from '../../lib/currency'
-import type { CartItem, Product, ProductImage, Variant } from '../../types/domain'
+import type { CartItem, Product, ProductImage as ImageRecord, Variant } from '../../types/domain'
 import styles from './CartItemRow.module.css'
 
 interface CartItemRowProps {
   item: CartItem
   product: Product
   variant: Variant
-  image: ProductImage | undefined
+  image: ImageRecord | undefined
   available: number
   onQuantityChange: (itemId: string, quantity: number) => void
   onRemove: (itemId: string) => void
@@ -29,7 +30,7 @@ export function CartItemRow({
   return (
     <article className={styles.line}>
       <Link className={styles.imageLink} to={`/products/${product.slug}`}>
-        {image ? <img src={image.url} alt={image.alt} width="160" height="160" /> : null}
+        <ProductImage src={image?.url} alt={image?.alt ?? product.name} width="160" height="160" />
       </Link>
       <div className={styles.itemDetails}>
         <h2><Link to={`/products/${product.slug}`}>{product.name}</Link></h2>

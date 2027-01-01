@@ -35,5 +35,16 @@
   --space-8: 2rem;
   --space-12: 3rem;
 
+  --color-swatch-terracotta: #B4532F;
+  --color-swatch-dark-brown: #4A2C20;
+  --color-swatch-cream: #E9DFC8;
+  --color-swatch-charcoal: #45474A;
+  --color-swatch-tan: #B98552;
+  --color-swatch-burgundy: #6E1F2C;
+
+  /* Tibeb pattern only, never for text */
+  --color-tibeb-gold: #C8912E;
+  --color-tibeb-green: #2F5D46;
+
   --radius: 8px;
 }
