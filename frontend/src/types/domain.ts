@@ -87,5 +87,6 @@ export interface Payment {
   txRef: string
   amountSantim: number
   status: PaymentStatus
+  checkoutUrl: string | null
   verifiedAt: string | null
 }

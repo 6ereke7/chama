@@ -1,16 +1,20 @@
 import { createContext } from 'react'
-import type { Address, CartItem, Order, OrderItem, Payment, User } from '../types/domain'
+import type { OrderLine } from '../api/orders'
+import type { Order, OrderItem, OrderStatus, Payment, User } from '../types/domain'
 
 export interface OrderContextValue {
   orders: Order[]
   orderItems: OrderItem[]
+  orderLines: OrderLine[]
   payments: Payment[]
-  createOrder: (user: User, cartItems: CartItem[], address: Address, phone: string) => { orderId?: string; error?: string }
+  isLoading: boolean
+  loadOrders: () => Promise<void>
   getOrdersFor: (user: User) => Order[]
-  getOrder: (orderId: string, user: User) => Order | undefined
-  markPaid: (orderId: string, user: User) => string | null
-  markPaymentFailed: (orderId: string, user: User) => string | null
-  setAdminStatus: (user: User, orderId: string, status: Order['status']) => string | null
+  getOrder: (orderId: string) => Order | undefined
+  getOrderLines: (orderId: string) => OrderLine[]
+  getPaymentFor: (orderId: string) => Payment | null
+  verifyPayment: (orderId: string) => Promise<Order>
+  setAdminStatus: (orderId: string, status: OrderStatus) => Promise<string | null>
 }
 
 export const OrderContext = createContext<OrderContextValue | null>(null)

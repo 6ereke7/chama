@@ -11,10 +11,11 @@
 .line, .total { display: flex; justify-content: space-between; gap: var(--space-3); }
 .line { color: var(--color-text-muted); }
 .total { font-size: var(--text-lg); }
-.timer, .result, .errorText { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
+.timer, .result, .review, .errorText { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
 .timer { color: var(--color-text-muted); }
 .result { color: var(--color-success); }
+.review { color: var(--color-accent); }
 .errorText { color: var(--color-error); }
-.timer svg, .result svg, .errorText svg { width: 20px; height: 20px; flex: 0 0 auto; }
+.timer svg, .result svg, .review svg, .errorText svg { width: 20px; height: 20px; flex: 0 0 auto; }
 .actions { display: grid; gap: var(--space-3); }
 .ordersLink { width: fit-content; min-height: 44px; display: inline-flex; align-items: center; color: var(--color-accent); font-weight: 700; }

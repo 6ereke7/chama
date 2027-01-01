@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate } from 'react-router'
-import { createCheckoutOrder, type CheckoutOrder } from '../api/checkout'
+import { createCheckoutOrder, startOrderPayment, type ServerOrder } from '../api/checkout'
 import { Button } from '../components/Button'
 import { TextField } from '../components/TextField'
 import { useAuth } from '../hooks/useAuth'
@@ -21,7 +21,9 @@ export function CheckoutPage() {
   const [phone, setPhone] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const [createdOrder, setCreatedOrder] = useState<CheckoutOrder | null>(null)
+  const [paying, setPaying] = useState(false)
+  const [paymentError, setPaymentError] = useState('')
+  const [createdOrder, setCreatedOrder] = useState<ServerOrder | null>(null)
 
   if (!user) return <Navigate to="/sign-in" replace state={{ from: { pathname: '/checkout' } }} />
   const signedInUser = user
@@ -33,14 +35,28 @@ export function CheckoutPage() {
   })
   const subtotal = lines.reduce((sum, line) => sum + line.product.priceSantim * line.item.quantity, 0)
 
+  async function startPayment(orderId: string) {
+    setPaying(true)
+    setPaymentError('')
+    try {
+      const { checkoutUrl } = await startOrderPayment(orderId)
+      window.location.assign(checkoutUrl)
+    } catch (failure) {
+      setPaymentError(apiErrorMessage(failure, 'Could not start the payment. Please try again.'))
+    } finally {
+      setPaying(false)
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setBusy(true)
     setError('')
     try {
-      const order = await createCheckoutOrder({ line1, city, region, phone })
+      const created = await createCheckoutOrder({ line1, city, region, phone })
       clearFor(signedInUser)
-      setCreatedOrder(order)
+      setCreatedOrder(created)
+      await startPayment(created.order.id)
     } catch (failure) {
       setError(apiErrorMessage(failure, 'Could not create the order. Please try again.'))
     } finally {
@@ -49,34 +65,42 @@ export function CheckoutPage() {
   }
 
   if (createdOrder) {
+    const order = createdOrder.order
     return (
       <section className={styles.confirmation} aria-labelledby="order-created-title">
         <p className={styles.eyebrow}>Reservation created</p>
         <h1 id="order-created-title">Your order is reserved</h1>
-        <p>Order reference <strong>{createdOrder.id}</strong></p>
+        <p>Order reference <strong>{order.id}</strong></p>
         <div className={styles.summary}>
-          {createdOrder.items.map((item, index) => (
-            <div className={styles.itemRow} key={`${item.variantId}-${index}`}>
+          {createdOrder.orderLines.map((item) => (
+            <div className={styles.itemRow} key={item.id}>
               <span>{item.productName} · {item.colour} · EU {item.size} × {item.quantity}</span>
               <span>{formatPrice(item.unitPriceSantim * item.quantity)}</span>
             </div>
           ))}
           <div className={styles.summaryRow}>
-            <span>Subtotal</span><span>{formatPrice(createdOrder.subtotalSantim)}</span>
+            <span>Subtotal</span><span>{formatPrice(order.subtotalSantim)}</span>
           </div>
           <div className={styles.summaryRow}>
-            <span>Delivery</span><span>{formatPrice(createdOrder.deliveryFeeSantim)}</span>
+            <span>Delivery</span><span>{formatPrice(order.deliveryFeeSantim)}</span>
           </div>
           <div className={styles.totalRow}>
-            <span>Total</span><span>{formatPrice(createdOrder.totalSantim)}</span>
+            <span>Total</span><span>{formatPrice(order.totalSantim)}</span>
           </div>
         </div>
         <p className={styles.note}>
           The server calculated your total and reserved stock until{' '}
-          {createdOrder.expiresAt ? new Date(createdOrder.expiresAt).toLocaleString() : 'the reservation expires'}.
-          Online payment is not connected yet, so this order is still awaiting payment.
+          {order.expiresAt ? new Date(order.expiresAt).toLocaleString() : 'the reservation expires'}.
         </p>
-        <Link to="/">Continue shopping</Link>
+        {paymentError ? <p className={styles.error} role="alert">{paymentError}</p> : null}
+        {paying ? (
+          <p className={styles.note} role="status">Opening Chapa checkout…</p>
+        ) : (
+          <Button onClick={() => void startPayment(order.id)} type="button">
+            Continue to Chapa payment
+          </Button>
+        )}
+        <Link to="/orders">View your orders</Link>
       </section>
     )
   }
@@ -162,9 +186,9 @@ export function CheckoutPage() {
           />
           {error ? <p className={styles.error} role="alert">{error}</p> : null}
           <Button type="submit" isLoading={busy} loadingLabel="Creating your order">
-            Reserve and continue
+            Reserve and pay with Chapa
           </Button>
-          <p className={styles.note}>Online payment is not connected yet. No payment will be taken.</p>
+          <p className={styles.note}>You will be taken to Chapa to complete your payment. No card details are stored here.</p>
         </form>
 
         <aside className={styles.summary} aria-labelledby="summary-title">

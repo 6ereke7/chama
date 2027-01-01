@@ -1,10 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router'
 import { Button } from '../../components/Button'
 import { AdminNavigation } from '../../components/admin/AdminNavigation'
 import { StatusBadge } from '../../components/StatusBadge'
 import { useAuth } from '../../hooks/useAuth'
-import { useCatalog } from '../../hooks/useCatalog'
 import { useOrders } from '../../hooks/useOrders'
 import type { Order, OrderStatus } from '../../types/domain'
 import { formatPrice } from '../../lib/currency'
@@ -13,6 +12,7 @@ import styles from './AdminPage.module.css'
 function nextStatuses(status: OrderStatus): OrderStatus[] {
   switch (status) {
     case 'pending_payment':
+      return ['expired']
     case 'needs_review':
       return ['paid', 'expired']
     case 'paid':
@@ -32,23 +32,30 @@ function statusLabel(status: OrderStatus): string {
 
 export function AdminOrdersPage() {
   const { user } = useAuth()
-  const { orders, orderItems, payments, setAdminStatus } = useOrders()
-  const { products, variants } = useCatalog()
+  const { orders, orderLines, payments, isLoading, loadOrders, setAdminStatus } = useOrders()
   const [statusDrafts, setStatusDrafts] = useState<Record<string, OrderStatus>>({})
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [saving, setSaving] = useState('')
+
+  useEffect(() => {
+    void loadOrders()
+  }, [loadOrders])
 
   if (!user || user.role !== 'admin') return <Navigate to="/sign-in" replace />
-  const admin = user
 
   const sortedOrders = [...orders].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
 
-  function saveStatus(order: Order) {
+  async function saveStatus(order: Order) {
     const nextStatus = statusDrafts[order.id]
     if (!nextStatus || nextStatus === order.status) return
-    const result = setAdminStatus(admin, order.id, nextStatus)
+    setSaving(order.id)
+    setError('')
+    setMessage('')
+    const result = await setAdminStatus(order.id, nextStatus)
     setError(result ?? '')
     setMessage(result ? '' : `Order ${order.id} moved to ${statusLabel(nextStatus)}.`)
+    setSaving('')
   }
 
   return (
@@ -57,11 +64,11 @@ export function AdminOrdersPage() {
         <div>
           <p className={styles.eyebrow}>Admin · Order management</p>
           <h1>Manage orders</h1>
-          <p className={styles.intro}>Review all demo orders and advance them through the documented flow.</p>
+          <p className={styles.intro}>Review customer orders and advance them through the documented flow.</p>
         </div>
         <AdminNavigation />
       </header>
-      <p className={styles.notice}>Only valid next steps are offered. Marking an order paid verifies its demo payment; expiring a pending order releases its reservation.</p>
+      <p className={styles.notice}>Only valid next steps are offered. Expiring a pending or reviewed order releases its reservation; marking a reviewed order paid deducts the reserved stock.</p>
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
       {message ? <p className={styles.message} role="status">{message}</p> : null}
       <section className={styles.section} aria-label="All orders">
@@ -69,9 +76,10 @@ export function AdminOrdersPage() {
           <h2>All orders</h2>
           <p>{orders.length} orders</p>
         </div>
-        {sortedOrders.length === 0 ? <div className={styles.empty}>No orders have been placed.</div> : null}
+        {isLoading && orders.length === 0 ? <div className={styles.empty}>Loading orders…</div> : null}
+        {!isLoading && sortedOrders.length === 0 ? <div className={styles.empty}>No orders have been placed.</div> : null}
         {sortedOrders.map((order) => {
-          const lines = orderItems.filter((item) => item.orderId === order.id)
+          const lines = orderLines.filter((item) => item.orderId === order.id)
           const payment = payments.find((item) => item.orderId === order.id)
           const options = nextStatuses(order.status)
           const selectedStatus = statusDrafts[order.id] ?? order.status
@@ -85,16 +93,12 @@ export function AdminOrdersPage() {
                 <StatusBadge status={order.status} />
               </header>
               <div className={styles.orderItems}>
-                {lines.map((line) => {
-                  const variant = variants.find((item) => item.id === line.variantId)
-                  const product = variant && products.find((item) => item.id === variant.productId)
-                  return (
-                    <p key={line.id}>
-                      {product?.name ?? 'Unavailable product'} · {variant ? `${variant.colour}, EU ${variant.size}` : 'Unavailable variant'}
-                      {' '}× {line.quantity} · {formatPrice(line.unitPriceSantim * line.quantity)}
-                    </p>
-                  )
-                })}
+                {lines.map((line) => (
+                  <p key={line.id}>
+                    {line.productName} · {line.colour}, EU {line.size}
+                    {' '}× {line.quantity} · {formatPrice(line.unitPriceSantim * line.quantity)}
+                  </p>
+                ))}
               </div>
               <div className={styles.orderInfo}>
                 <p><span>Deliver to</span> {order.address.line1}, {order.address.city}, {order.address.region}</p>
@@ -104,6 +108,9 @@ export function AdminOrdersPage() {
               </div>
               {order.expiresAt && order.status === 'pending_payment'
                 ? <p className={styles.stockHint}>Payment hold ends {new Intl.DateTimeFormat('en-ET', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.expiresAt))}.</p>
+                : null}
+              {order.status === 'needs_review'
+                ? <p className={styles.stockHint}>Chapa confirmed this payment after the stock hold ended. Verify before choosing a status.</p>
                 : null}
               <div className={styles.orderControls}>
                 {options.length > 0 ? (
@@ -118,7 +125,14 @@ export function AdminOrdersPage() {
                         {options.map((option) => <option key={option} value={option}>{statusLabel(option)}</option>)}
                       </select>
                     </label>
-                    <Button disabled={selectedStatus === order.status} onClick={() => saveStatus(order)} type="button">Update status</Button>
+                    <Button
+                      disabled={selectedStatus === order.status || saving === order.id}
+                      isLoading={saving === order.id}
+                      onClick={() => void saveStatus(order)}
+                      type="button"
+                    >
+                      Update status
+                    </Button>
                   </>
                 ) : <span className={styles.stockHint}>No further status changes available.</span>}
               </div>
