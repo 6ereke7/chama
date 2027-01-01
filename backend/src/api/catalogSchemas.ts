@@ -19,7 +19,8 @@ export const createProductInput = z.object({
 export const updateProductInput = createProductInput
   .omit({ images: true })
   .partial()
-  .extend({ images: z.array(productImageInput).max(20).optional() })
+  // no default here: omitting `active` must not republish a hidden product
+  .extend({ active: z.boolean().optional(), images: z.array(productImageInput).max(20).optional() })
   .refine((value) => Object.keys(value).length > 0, 'Provide at least one product field to update.')
 
 const variantFields = {
